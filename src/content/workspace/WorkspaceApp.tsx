@@ -550,12 +550,47 @@ export function WorkspaceApp({
             </button>
           </div>
 
-          <div className="max-h-56 overflow-y-auto p-3">
+          <div className="max-h-72 overflow-y-auto p-3.5">
             {drawerTab === 'run' && (
-              <div className="space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <div className={`mb-1 flex items-center justify-between text-[11px] ${ui.muted}`}>
+              <div className="space-y-3">
+                {runResult && !running && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {runResult.error || runResult.compilerError || runResult.stderr ? (
+                        <span className="rounded-md bg-[#cf222e]/15 px-2.5 py-1 text-xs font-semibold text-[#f85149]">
+                          {runResult.compilerError ? 'Compile Error' : 'Runtime Error'}
+                        </span>
+                      ) : sampleTest.output ? (
+                        runResult.stdout.trim() === sampleTest.output.trim() ? (
+                          <span className="rounded-md bg-[#238636]/20 px-2.5 py-1 text-xs font-semibold text-[#3fb950]">
+                            Sample Passed
+                          </span>
+                        ) : (
+                          <span className="rounded-md bg-[#cf222e]/15 px-2.5 py-1 text-xs font-semibold text-[#f85149]">
+                            Wrong Answer
+                          </span>
+                        )
+                      ) : (
+                        <span className="rounded-md bg-[#1f6feb]/20 px-2.5 py-1 text-xs font-semibold text-[#58a6ff]">
+                          Executed
+                        </span>
+                      )}
+                      <span className={`rounded-md px-2 py-0.5 font-mono text-[11px] ${ui.btn}`}>
+                        Runtime: {runResult.elapsedMs} ms
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {running && (
+                  <div className="rounded-md border border-[#1f6feb]/30 bg-[#1f6feb]/10 px-3 py-2 text-xs text-[#58a6ff]">
+                    Compiling &amp; executing...
+                  </div>
+                )}
+
+                <div className={`grid gap-3 ${sampleTest.output ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                  <div className="flex flex-col">
+                    <div className={`mb-1.5 flex items-center justify-between text-[11px] font-medium ${ui.muted}`}>
                       <span>Input (stdin)</span>
                       {sampleTest.input && (
                         <button
@@ -563,34 +598,31 @@ export function WorkspaceApp({
                           onClick={() => setStdinText(sampleTest.input)}
                           className="text-[#0969da] hover:underline"
                         >
-                          Use Sample
+                          Reset Sample
                         </button>
                       )}
                     </div>
                     <textarea
-                      rows={3}
                       value={stdinText}
                       onChange={(e) => setStdinText(e.target.value)}
-                      className={`w-full rounded border p-1.5 font-mono text-[11px] outline-none ${ui.input}`}
+                      placeholder="Enter custom input..."
+                      className={`h-28 w-full resize-none rounded-md border p-2 font-mono text-[12px] leading-relaxed outline-none ${ui.input}`}
                     />
                   </div>
-                  <div>
-                    <div className={`mb-1 flex items-center justify-between text-[11px] ${ui.muted}`}>
+
+                  <div className="flex flex-col">
+                    <div className={`mb-1.5 flex items-center justify-between text-[11px] font-medium ${ui.muted}`}>
                       <span>Output (stdout)</span>
-                      {runResult && (
-                        <span>
-                          {runResult.elapsedMs} ms
-                          {sampleTest.output &&
-                            runResult.ok &&
-                            (runResult.stdout.trim() === sampleTest.output.trim()
-                              ? ' · Sample Passed'
-                              : ' · Output Mismatch')}
-                        </span>
-                      )}
                     </div>
-                    <pre className={`h-[66px] overflow-auto rounded border p-1.5 font-mono text-[11px] ${ui.input}`}>
+                    <pre
+                      className={`m-0 h-28 overflow-auto rounded-md border p-2 font-mono text-[12px] leading-relaxed ${ui.input} ${
+                        runResult?.error || runResult?.compilerError || runResult?.stderr
+                          ? 'text-[#f85149]'
+                          : ''
+                      }`}
+                    >
                       {running
-                        ? 'Compiling & running...'
+                        ? '...'
                         : runResult?.error ||
                           runResult?.compilerError ||
                           runResult?.stderr ||
@@ -598,6 +630,17 @@ export function WorkspaceApp({
                           '(Click Run to execute)'}
                     </pre>
                   </div>
+
+                  {sampleTest.output && (
+                    <div className="flex flex-col">
+                      <div className={`mb-1.5 flex items-center justify-between text-[11px] font-medium ${ui.muted}`}>
+                        <span>Expected</span>
+                      </div>
+                      <pre className={`m-0 h-28 overflow-auto rounded-md border p-2 font-mono text-[12px] leading-relaxed ${ui.input}`}>
+                        {sampleTest.output}
+                      </pre>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
