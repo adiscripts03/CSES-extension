@@ -37,7 +37,7 @@ function PopupApp() {
   ];
 
   return (
-    <div className="p-4 text-xs">
+    <div className="w-[360px] min-w-[360px] p-4 text-xs" style={{ width: 360, minWidth: 360 }}>
       <div className="mb-3 flex items-center justify-between border-b border-[#262b36] pb-3">
         <div>
           <h1 className="text-sm font-semibold text-white">CSES Enhanced</h1>
@@ -58,14 +58,14 @@ function PopupApp() {
         <button
           type="button"
           onClick={() => chrome.tabs.create({ url: 'https://cses.fi/problemset/' })}
-          className="rounded border border-[#262b36] bg-[#161922] px-3 py-2 font-medium hover:bg-[#21262d]"
+          className="whitespace-nowrap rounded border border-[#262b36] bg-[#161922] px-3 py-2 text-center font-medium hover:bg-[#21262d]"
         >
           Problem Set
         </button>
         <button
           type="button"
           onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html') })}
-          className="rounded border border-[#262b36] bg-[#161922] px-3 py-2 font-medium text-[#3fb950] hover:bg-[#21262d]"
+          className="whitespace-nowrap rounded border border-[#262b36] bg-[#161922] px-3 py-2 text-center font-medium text-[#3fb950] hover:bg-[#21262d]"
         >
           Analytics
         </button>

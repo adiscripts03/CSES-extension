@@ -14,6 +14,7 @@ export function mountSplitWorkspace(
   if (!wrapper || !content) return () => {};
 
   const skeleton = document.querySelector<HTMLElement>('.skeleton');
+  const navigation = skeleton?.querySelector<HTMLElement>('.navigation');
   const sidebar = wrapper?.querySelector<HTMLElement>('.nav.sidebar');
   const originalBodyClass = document.body.className;
   const originalSkeletonCss = skeleton?.style.cssText ?? '';
@@ -23,7 +24,7 @@ export function mountSplitWorkspace(
   document.body.classList.remove('norm-width', 'with-sidebar');
   if (skeleton) {
     skeleton.style.cssText =
-      'max-width:none !important;width:100% !important;margin:0 !important;padding:0 12px !important;';
+      'max-width:none !important;width:100% !important;margin:0 !important;padding:0 8px 8px 8px !important;';
   }
   wrapper.style.cssText =
     'max-width:none !important;width:100% !important;margin:0 !important;padding:0 !important;display:block !important;';
@@ -34,12 +35,12 @@ export function mountSplitWorkspace(
   const container = document.createElement('div');
   container.className = 'cses-enh-workspace';
   container.style.cssText =
-    'display:flex;width:100%;height:calc(100vh - 120px);min-height:560px;gap:0;border:1px solid #262b36;border-radius:6px;overflow:hidden;';
+    'display:flex;width:100%;height:calc(100vh - 54px);min-height:560px;gap:0;border:1px solid #262b36;border-radius:8px;overflow:hidden;';
 
   const leftPane = document.createElement('div');
   leftPane.className = 'cses-enh-left-pane';
   let ratio = initialPreferences.workspace.splitRatio;
-  leftPane.style.cssText = `width:${ratio * 100}%;min-width:300px;overflow-y:auto;padding:16px;`;
+  leftPane.style.cssText = `width:${ratio * 100}%;min-width:300px;overflow-y:auto;padding:12px 16px;`;
 
   const splitter = document.createElement('div');
   splitter.style.cssText =
@@ -49,7 +50,10 @@ export function mountSplitWorkspace(
   rightPane.className = 'cses-enh-right-pane';
   rightPane.style.cssText = 'flex:1;min-width:340px;height:100%;overflow:hidden;';
 
-  // Move live .content node so KaTeX math and native links remain intact
+  // Move live .navigation and .content nodes into leftPane so the right editor aligns to the top
+  if (navigation) {
+    leftPane.appendChild(navigation);
+  }
   leftPane.appendChild(content);
 
   const shadowHost = document.createElement('div');
@@ -134,6 +138,9 @@ export function mountSplitWorkspace(
     window.removeEventListener('mouseup', onMouseUp);
     root?.unmount();
     root = null;
+    if (navigation && skeleton) {
+      skeleton.insertBefore(navigation, wrapper);
+    }
     wrapper.insertBefore(content, container);
     container.remove();
     document.body.className = originalBodyClass;
