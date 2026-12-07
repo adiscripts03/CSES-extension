@@ -3,12 +3,13 @@ import { createRoot } from 'react-dom/client';
 import '../styles/extension.css';
 import { computeAnalytics, type AnalyticsSummary } from '../shared/analytics';
 import { getAllNotes, getAllSubmissions } from '../shared/idb';
-import { loadAuthState, loadBookmarksMap, loadCatalog, loadProgressMap } from '../shared/storage';
-import type { AuthState, BookmarkRecord, ProblemCatalog, ProblemNote } from '../shared/types';
+import { loadAuthState, loadBookmarksMap, loadCatalog, loadProfileStats, loadProgressMap } from '../shared/storage';
+import type { AuthState, BookmarkRecord, CsesProfileStats, ProblemCatalog, ProblemNote } from '../shared/types';
 
 function DashboardApp() {
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
   const [catalog, setCatalog] = useState<ProblemCatalog | null>(null);
+  const [profileStats, setProfileStats] = useState<CsesProfileStats | null>(null);
   const [bookmarks, setBookmarks] = useState<Record<number, BookmarkRecord>>({});
   const [notes, setNotes] = useState<Record<number, ProblemNote>>({});
   const [auth, setAuth] = useState<AuthState>({
@@ -19,17 +20,19 @@ function DashboardApp() {
 
   useEffect(() => {
     (async () => {
-      const [cat, prog, subs, bms, noteList, authState] = await Promise.all([
+      const [cat, prog, subs, bms, noteList, authState, pStats] = await Promise.all([
         loadCatalog(),
         loadProgressMap(),
         getAllSubmissions(),
         loadBookmarksMap(),
         getAllNotes(),
         loadAuthState(),
+        loadProfileStats(),
       ]);
       setCatalog(cat);
       setBookmarks(bms);
       setAuth(authState);
+      setProfileStats(pStats);
 
       const noteMap: Record<number, ProblemNote> = {};
       for (const n of noteList) noteMap[n.problemId] = n;
@@ -92,10 +95,14 @@ function DashboardApp() {
           </div>
         </div>
         <div className="rounded-lg border border-[#262b36] bg-[#161922] p-4">
-          <div className="text-xs text-[#8b949e]">Observed Submissions</div>
-          <div className="mt-1 text-2xl font-bold text-white">{summary.observedSubmissions}</div>
+          <div className="text-xs text-[#8b949e]">CSES Submissions</div>
+          <div className="mt-1 text-2xl font-bold text-white">
+            {profileStats ? profileStats.submissionCount : summary.observedSubmissions}
+          </div>
           <div className="text-[11px] text-[#8b949e]">
-            {summary.observedAccepted} accepted (extension-observed)
+            {profileStats
+              ? `${summary.observedSubmissions} observed via extension`
+              : `${summary.observedAccepted} accepted (extension-observed)`}
           </div>
         </div>
         <div className="rounded-lg border border-[#262b36] bg-[#161922] p-4">
@@ -104,6 +111,34 @@ function DashboardApp() {
           <div className="text-[11px] text-[#8b949e]">Longest: {summary.longestStreakDays}d</div>
         </div>
       </div>
+
+      {profileStats && profileStats.languages.length > 0 && (
+        <section className="mb-8 rounded-lg border border-[#262b36] bg-[#161922] p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#8b949e]">
+              CSES Language Breakdown ({profileStats.username})
+            </h2>
+            {profileStats.lastSubmission && (
+              <span className="text-[11px] text-[#8b949e]">
+                Last submission: {profileStats.lastSubmission}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2 text-xs">
+            {profileStats.languages.map((l) => (
+              <div
+                key={l.language}
+                className="rounded border border-[#262b36] bg-[#0f1117] px-3 py-1.5"
+              >
+                <span className="font-medium text-white">{l.language}</span>{' '}
+                <span className="text-[#8b949e]">
+                  {l.count} ({l.share})
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="mb-8 rounded-lg border border-[#262b36] bg-[#161922] p-4">
         <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-[#8b949e]">

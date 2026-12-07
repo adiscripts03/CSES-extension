@@ -38,7 +38,15 @@ import {
 } from '../submission/SubmissionBridge';
 import { CodeMirrorPane, type CodeMirrorHandle } from './CodeMirrorPane';
 import { EditorSettingsModal } from './EditorSettingsModal';
-import { extractFirstSampleTest } from './SampleCopy';
+import { extractAllSampleTests } from './SampleCopy';
+
+interface TestCaseItem {
+  id: string;
+  input: string;
+  expected: string;
+  isSample: boolean;
+  result?: RunCodeResult;
+}
 
 interface WorkspaceAppProps {
   problemId: number;
@@ -78,9 +86,19 @@ export function WorkspaceApp({
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('run');
   const [running, setRunning] = useState<boolean>(false);
-  const [runResult, setRunResult] = useState<RunCodeResult | null>(null);
-  const [sampleTest] = useState(() => extractFirstSampleTest());
-  const [stdinText, setStdinText] = useState<string>(() => extractFirstSampleTest().input);
+  const [testCases, setTestCases] = useState<TestCaseItem[]>(() => {
+    const samples = extractAllSampleTests();
+    if (samples.length > 0) {
+      return samples.map((s, idx) => ({
+        id: `sample-${idx}`,
+        input: s.input,
+        expected: s.output,
+        isSample: true,
+      }));
+    }
+    return [{ id: 'case-0', input: '', expected: '', isSample: false }];
+  });
+  const [activeCaseIdx, setActiveCaseIdx] = useState<number>(0);
 
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [submitOutcome, setSubmitOutcome] = useState<SubmitOutcome | null>(null);
@@ -213,38 +231,47 @@ export function WorkspaceApp({
     setDrawerOpen(true);
     setDrawerTab('run');
 
-    try {
-      const resp = await chrome.runtime.sendMessage({
-        type: 'RUN_CODE',
-        payload: { language: selectedLang, code, stdin: stdinText },
-      });
-      if (resp?.ok && resp.data) {
-        setRunResult(resp.data as RunCodeResult);
-      } else {
-        setRunResult({
-          ok: false,
-          stdout: '',
-          stderr: '',
-          compilerError: '',
-          exitCode: '-1',
-          elapsedMs: 0,
-          error: resp?.error || 'Runner error',
+    const updated: TestCaseItem[] = [];
+    for (const tc of testCases) {
+      try {
+        const resp = await chrome.runtime.sendMessage({
+          type: 'RUN_CODE',
+          payload: { language: selectedLang, code, stdin: tc.input },
+        });
+        if (resp?.ok && resp.data) {
+          updated.push({ ...tc, result: resp.data as RunCodeResult });
+        } else {
+          updated.push({
+            ...tc,
+            result: {
+              ok: false,
+              stdout: '',
+              stderr: '',
+              compilerError: '',
+              exitCode: '-1',
+              elapsedMs: 0,
+              error: resp?.error || 'Runner error',
+            },
+          });
+        }
+      } catch (err) {
+        updated.push({
+          ...tc,
+          result: {
+            ok: false,
+            stdout: '',
+            stderr: '',
+            compilerError: '',
+            exitCode: '-1',
+            elapsedMs: 0,
+            error: String(err),
+          },
         });
       }
-    } catch (err) {
-      setRunResult({
-        ok: false,
-        stdout: '',
-        stderr: '',
-        compilerError: '',
-        exitCode: '-1',
-        elapsedMs: 0,
-        error: String(err),
-      });
-    } finally {
-      setRunning(false);
     }
-  }, [selectedLang, stdinText]);
+    setTestCases(updated);
+    setRunning(false);
+  }, [selectedLang, testCases]);
 
   const executeSubmit = useCallback(async () => {
     setConfirmSubmitOpen(false);
@@ -550,100 +577,186 @@ export function WorkspaceApp({
             </button>
           </div>
 
-          <div className="max-h-72 overflow-y-auto p-3.5">
-            {drawerTab === 'run' && (
-              <div className="space-y-3">
-                {runResult && !running && (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      {runResult.error || runResult.compilerError || runResult.stderr ? (
+          <div className="max-h-80 overflow-y-auto p-3.5">
+            {drawerTab === 'run' && (() => {
+              const safeIdx = Math.min(activeCaseIdx, testCases.length - 1);
+              const activeCase = testCases[safeIdx] ?? testCases[0];
+              const res = activeCase?.result;
+              const allRan = testCases.some((c) => Boolean(c.result));
+              const anyError = testCases.some(
+                (c) => c.result && (c.result.error || c.result.compilerError || c.result.stderr),
+              );
+              const anyWrong = testCases.some(
+                (c) =>
+                  c.result &&
+                  !c.result.error &&
+                  !c.result.compilerError &&
+                  !c.result.stderr &&
+                  c.expected.trim() !== '' &&
+                  c.result.stdout.trim() !== c.expected.trim(),
+              );
+              const maxMs = Math.max(0, ...testCases.map((c) => c.result?.elapsedMs ?? 0));
+
+              return (
+                <div className="space-y-3">
+                  {allRan && !running && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {anyError ? (
                         <span className="rounded-md bg-[#cf222e]/15 px-2.5 py-1 text-xs font-semibold text-[#f85149]">
-                          {runResult.compilerError ? 'Compile Error' : 'Runtime Error'}
+                          {testCases.some((c) => c.result?.compilerError)
+                            ? 'Compile Error'
+                            : 'Runtime Error'}
                         </span>
-                      ) : sampleTest.output ? (
-                        runResult.stdout.trim() === sampleTest.output.trim() ? (
-                          <span className="rounded-md bg-[#238636]/20 px-2.5 py-1 text-xs font-semibold text-[#3fb950]">
-                            Sample Passed
-                          </span>
-                        ) : (
-                          <span className="rounded-md bg-[#cf222e]/15 px-2.5 py-1 text-xs font-semibold text-[#f85149]">
-                            Wrong Answer
-                          </span>
-                        )
+                      ) : anyWrong ? (
+                        <span className="rounded-md bg-[#cf222e]/15 px-2.5 py-1 text-xs font-semibold text-[#f85149]">
+                          Wrong Answer
+                        </span>
                       ) : (
-                        <span className="rounded-md bg-[#1f6feb]/20 px-2.5 py-1 text-xs font-semibold text-[#58a6ff]">
-                          Executed
+                        <span className="rounded-md bg-[#238636]/20 px-2.5 py-1 text-xs font-semibold text-[#3fb950]">
+                          Accepted
                         </span>
                       )}
                       <span className={`rounded-md px-2 py-0.5 font-mono text-[11px] ${ui.btn}`}>
-                        Runtime: {runResult.elapsedMs} ms
+                        Runtime: {maxMs} ms
                       </span>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {running && (
-                  <div className="rounded-md border border-[#1f6feb]/30 bg-[#1f6feb]/10 px-3 py-2 text-xs text-[#58a6ff]">
-                    Compiling &amp; executing...
-                  </div>
-                )}
+                  {running && (
+                    <div className="rounded-md border border-[#1f6feb]/30 bg-[#1f6feb]/10 px-3 py-2 text-xs text-[#58a6ff]">
+                      Running {testCases.length} test case{testCases.length > 1 ? 's' : ''}...
+                    </div>
+                  )}
 
-                <div className={`grid gap-3 ${sampleTest.output ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                  <div className="flex flex-col">
-                    <div className={`mb-1.5 flex items-center justify-between text-[11px] font-medium ${ui.muted}`}>
-                      <span>Input (stdin)</span>
-                      {sampleTest.input && (
-                        <button
-                          type="button"
-                          onClick={() => setStdinText(sampleTest.input)}
-                          className="text-[#0969da] hover:underline"
+                  {/* LeetCode-style Case Tabs */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {testCases.map((tc, idx) => {
+                      const r = tc.result;
+                      const isActive = idx === safeIdx;
+                      const caseErr = r && (r.error || r.compilerError || r.stderr);
+                      const caseFail =
+                        r &&
+                        !caseErr &&
+                        tc.expected.trim() !== '' &&
+                        r.stdout.trim() !== tc.expected.trim();
+                      const casePass = r && !caseErr && !caseFail;
+
+                      return (
+                        <div
+                          key={tc.id}
+                          className={`group inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                            isActive ? ui.btn : `${ui.muted} hover:opacity-90`
+                          }`}
                         >
-                          Reset Sample
-                        </button>
-                      )}
-                    </div>
-                    <textarea
-                      value={stdinText}
-                      onChange={(e) => setStdinText(e.target.value)}
-                      placeholder="Enter custom input..."
-                      className={`h-28 w-full resize-none rounded-md border p-2 font-mono text-[12px] leading-relaxed outline-none ${ui.input}`}
-                    />
-                  </div>
-
-                  <div className="flex flex-col">
-                    <div className={`mb-1.5 flex items-center justify-between text-[11px] font-medium ${ui.muted}`}>
-                      <span>Output (stdout)</span>
-                    </div>
-                    <pre
-                      className={`m-0 h-28 overflow-auto rounded-md border p-2 font-mono text-[12px] leading-relaxed ${ui.input} ${
-                        runResult?.error || runResult?.compilerError || runResult?.stderr
-                          ? 'text-[#f85149]'
-                          : ''
-                      }`}
+                          <button
+                            type="button"
+                            onClick={() => setActiveCaseIdx(idx)}
+                            className="inline-flex items-center gap-1.5"
+                          >
+                            {r && (
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  casePass ? 'bg-[#3fb950]' : 'bg-[#f85149]'
+                                }`}
+                              />
+                            )}
+                            <span>Case {idx + 1}</span>
+                          </button>
+                          {testCases.length > 1 && (
+                            <button
+                              type="button"
+                              title="Remove case"
+                              onClick={() => {
+                                setTestCases((prev) => prev.filter((_, i) => i !== idx));
+                                setActiveCaseIdx(Math.max(0, idx - 1));
+                              }}
+                              className="ml-0.5 text-[11px] opacity-60 hover:opacity-100"
+                            >
+                              ×
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      title="Add test case"
+                      onClick={() => {
+                        const nextIdx = testCases.length;
+                        setTestCases((prev) => [
+                          ...prev,
+                          {
+                            id: `case-${Date.now()}`,
+                            input: activeCase?.input ?? '',
+                            expected: '',
+                            isSample: false,
+                          },
+                        ]);
+                        setActiveCaseIdx(nextIdx);
+                      }}
+                      className={`rounded-md px-2 py-1 text-xs font-semibold ${ui.btn}`}
                     >
-                      {running
-                        ? '...'
-                        : runResult?.error ||
-                          runResult?.compilerError ||
-                          runResult?.stderr ||
-                          runResult?.stdout ||
-                          '(Click Run to execute)'}
-                    </pre>
+                      +
+                    </button>
                   </div>
 
-                  {sampleTest.output && (
-                    <div className="flex flex-col">
-                      <div className={`mb-1.5 flex items-center justify-between text-[11px] font-medium ${ui.muted}`}>
-                        <span>Expected</span>
+                  {/* LeetCode-style Stacked Input / Output / Expected */}
+                  {activeCase && (
+                    <div className="space-y-2.5">
+                      <div>
+                        <div className={`mb-1 text-[11px] font-medium ${ui.muted}`}>Input</div>
+                        <textarea
+                          rows={2}
+                          value={activeCase.input}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setTestCases((prev) =>
+                              prev.map((c, i) => (i === safeIdx ? { ...c, input: val } : c)),
+                            );
+                          }}
+                          placeholder="Enter stdin..."
+                          className={`w-full resize-none rounded-md border p-2 font-mono text-[12px] leading-relaxed outline-none ${ui.input}`}
+                        />
                       </div>
-                      <pre className={`m-0 h-28 overflow-auto rounded-md border p-2 font-mono text-[12px] leading-relaxed ${ui.input}`}>
-                        {sampleTest.output}
-                      </pre>
+
+                      <div>
+                        <div className={`mb-1 text-[11px] font-medium ${ui.muted}`}>Output</div>
+                        <pre
+                          className={`m-0 max-h-28 min-h-[42px] overflow-auto rounded-md border p-2 font-mono text-[12px] leading-relaxed ${ui.input} ${
+                            res?.error || res?.compilerError || res?.stderr ? 'text-[#f85149]' : ''
+                          }`}
+                        >
+                          {running
+                            ? '...'
+                            : !res
+                              ? '(Click Run to execute)'
+                              : res.error ||
+                                res.compilerError ||
+                                res.stderr ||
+                                (res.stdout !== '' ? res.stdout : '(empty output)')}
+                        </pre>
+                      </div>
+
+                      <div>
+                        <div className={`mb-1 text-[11px] font-medium ${ui.muted}`}>Expected</div>
+                        <textarea
+                          rows={2}
+                          value={activeCase.expected}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setTestCases((prev) =>
+                              prev.map((c, i) => (i === safeIdx ? { ...c, expected: val } : c)),
+                            );
+                          }}
+                          placeholder="(Optional) Expected stdout..."
+                          className={`w-full resize-none rounded-md border p-2 font-mono text-[12px] leading-relaxed outline-none ${ui.input}`}
+                        />
+                      </div>
                     </div>
                   )}
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {drawerTab === 'verdict' && (
               <div>

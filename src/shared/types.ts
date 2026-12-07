@@ -150,7 +150,17 @@ export interface SubmissionRecord {
 export interface AuthState {
   isAuthenticated: boolean;
   username: string | null;
+  profileUrl?: string | null;
   checkedAt: number;
+}
+
+export interface CsesProfileStats {
+  username: string;
+  submissionCount: number;
+  firstSubmission: string | null;
+  lastSubmission: string | null;
+  languages: Array<{ language: string; count: number; share: string }>;
+  syncedAt: number;
 }
 
 export interface ParseResult<T> {

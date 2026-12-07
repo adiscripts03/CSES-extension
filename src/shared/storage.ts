@@ -1,6 +1,7 @@
 import type {
   AuthState,
   BookmarkRecord,
+  CsesProfileStats,
   ProblemCatalog,
   UserProgressRecord,
 } from './types';
@@ -9,6 +10,7 @@ export const CATALOG_KEY = 'catalog_v1';
 export const PROGRESS_KEY = 'progress_v1';
 export const BOOKMARKS_KEY = 'bookmarks_v1';
 export const AUTH_STATE_KEY = 'auth_state_v1';
+export const PROFILE_STATS_KEY = 'profile_stats_v1';
 
 export async function loadCatalog(): Promise<ProblemCatalog | null> {
   if (typeof chrome === 'undefined' || !chrome.storage?.local) return null;
@@ -70,4 +72,15 @@ export async function loadAuthState(): Promise<AuthState> {
 export async function saveAuthState(auth: AuthState): Promise<void> {
   if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
   await chrome.storage.local.set({ [AUTH_STATE_KEY]: auth });
+}
+
+export async function loadProfileStats(): Promise<CsesProfileStats | null> {
+  if (typeof chrome === 'undefined' || !chrome.storage?.local) return null;
+  const res = await chrome.storage.local.get(PROFILE_STATS_KEY);
+  return (res[PROFILE_STATS_KEY] as CsesProfileStats | undefined) ?? null;
+}
+
+export async function saveProfileStats(stats: CsesProfileStats): Promise<void> {
+  if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
+  await chrome.storage.local.set({ [PROFILE_STATS_KEY]: stats });
 }

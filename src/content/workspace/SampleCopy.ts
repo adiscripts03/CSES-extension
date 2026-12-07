@@ -5,10 +5,10 @@ export interface SampleTest {
   output: string;
 }
 
-export function extractFirstSampleTest(): SampleTest {
+export function extractAllSampleTests(): SampleTest[] {
   const md = document.querySelector('.content .md');
   const exampleHeading = md?.querySelector('#example');
-  if (!exampleHeading) return { input: '', output: '' };
+  if (!exampleHeading) return [];
 
   const pres: string[] = [];
   let el: Element | null = exampleHeading.nextElementSibling;
@@ -18,10 +18,19 @@ export function extractFirstSampleTest(): SampleTest {
     }
     el = el.nextElementSibling;
   }
-  return {
-    input: pres[0] ?? '',
-    output: pres[1] ?? '',
-  };
+
+  const tests: SampleTest[] = [];
+  for (let i = 0; i < pres.length; i += 2) {
+    tests.push({
+      input: pres[i] ?? '',
+      output: pres[i + 1] ?? '',
+    });
+  }
+  return tests;
+}
+
+export function extractFirstSampleTest(): SampleTest {
+  return extractAllSampleTests()[0] ?? { input: '', output: '' };
 }
 
 export function injectSampleCopyButtons(): () => void {

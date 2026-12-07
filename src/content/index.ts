@@ -1,16 +1,20 @@
-import { parseAuthState } from '../parsers/auth';
+import { parseAuthState, parseProfileStats } from '../parsers/auth';
 import { parseProblemSet } from '../parsers/problemset';
 import { extractTaskIdFromPath } from '../parsers/task';
+import { saveSubmission } from '../shared/idb';
 import { loadPreferences } from '../shared/preferences';
 import {
   loadBookmarksMap,
   loadCatalog,
+  loadProfileStats,
   loadProgressMap,
   saveAuthState,
   saveCatalog,
+  saveProfileStats,
   upsertProgressRecords,
 } from '../shared/storage';
 import { mountProblemSetEnhancer } from './problemset/ProblemSetEnhancer';
+import { parseVerdictFromResultHtml } from './submission/SubmissionBridge';
 import { injectLeetCodeTheme } from './theme/LeetCodeTheme';
 import { injectSampleCopyButtons } from './workspace/SampleCopy';
 import { mountSplitWorkspace } from './workspace/WorkspaceMount';
@@ -99,6 +103,23 @@ async function init(): Promise<void> {
   const auth = parseAuthState(document);
   await saveAuthState(auth);
 
+  if (auth.isAuthenticated && auth.username && auth.profileUrl) {
+    loadProfileStats().then(async (existing) => {
+      if (!existing || Date.now() - existing.syncedAt > 5 * 60_000) {
+        try {
+          const res = await fetch(auth.profileUrl!, { credentials: 'same-origin' });
+          if (res.ok) {
+            const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+            const stats = parseProfileStats(doc, auth.username!);
+            if (stats) await saveProfileStats(stats);
+          }
+        } catch {
+          // ignore network errors
+        }
+      }
+    });
+  }
+
   if (prefs.features.leetcodeUi) {
     injectLeetCodeTheme();
   }
@@ -123,6 +144,27 @@ async function init(): Promise<void> {
           auth,
           prefs,
         );
+      }
+    }
+    return;
+  }
+
+  const resultMatch = path.match(/\/problemset\/result\/(\d+)/);
+  if (resultMatch) {
+    const subId = resultMatch[1];
+    const taskLink = document.querySelector<HTMLAnchorElement>('a[href*="/problemset/task/"]');
+    const pidMatch = taskLink?.getAttribute('href')?.match(/\/task\/(\d+)/);
+    if (pidMatch) {
+      const parsed = parseVerdictFromResultHtml(document.body.innerText || document.body.textContent || '');
+      if (!parsed.pending && parsed.verdict !== 'UNKNOWN') {
+        await saveSubmission({
+          id: subId,
+          problemId: Number(pidMatch[1]),
+          language: 'CSES',
+          verdict: parsed.verdict,
+          submittedAt: Date.now(),
+          source: 'cses_dom_observed',
+        });
       }
     }
     return;

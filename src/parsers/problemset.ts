@@ -22,9 +22,11 @@ function slugify(name: string): string {
 function parseTaskStatus(scoreEl: Element | null, isAuthenticated: boolean): ProblemStatus {
   if (!isAuthenticated) return 'unknown';
   if (!scoreEl) return 'unknown';
-  // Note: exact authenticated CSES classes ('full', 'zero', etc.) are tentative until Phase 0.5 verification.
   if (scoreEl.classList.contains('full')) return 'solved';
-  if (scoreEl.classList.contains('zero')) return 'attempted';
+  const extraClasses = Array.from(scoreEl.classList).filter(
+    (c) => c !== 'task-score' && c !== 'icon',
+  );
+  if (extraClasses.length > 0) return 'attempted';
   return 'unsolved';
 }
 
