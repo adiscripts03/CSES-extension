@@ -273,6 +273,9 @@ export function WorkspaceApp({
         source: 'extension_submit',
       };
       await saveSubmission(record);
+      if (outcome.resultUrl) {
+        window.location.assign(outcome.resultUrl);
+      }
     }
   }, [problemId, selectedLang]);
 
@@ -324,20 +327,38 @@ export function WorkspaceApp({
     prefs.editor.theme === 'dark' || (prefs.editor.theme === 'sync' && csesDark) || true;
   const effectiveDark = prefs.editor.theme === 'light' ? false : prefs.editor.theme === 'dark' ? true : csesDark;
 
+  const ui = effectiveDark
+    ? {
+        root: 'bg-[#0f1117] text-[#e6edf3]',
+        bar: 'border-[#262b36] bg-[#161922] text-[#e6edf3]',
+        input: 'border-[#262b36] bg-[#0f1117] text-[#e6edf3]',
+        btn: 'bg-[#21262d] text-[#e6edf3] hover:bg-[#30363d]',
+        iconBtn: 'text-[#8b949e] hover:bg-[#21262d] hover:text-white',
+        muted: 'text-[#8b949e]',
+        tabActive: 'bg-[#21262d] text-[#3fb950]',
+        modal: 'border-[#262b36] bg-[#161922] text-[#e6edf3]',
+      }
+    : {
+        root: 'bg-white text-[#1f2328]',
+        bar: 'border-[#d0d7de] bg-[#f6f8fa] text-[#1f2328]',
+        input: 'border-[#d0d7de] bg-white text-[#1f2328]',
+        btn: 'bg-[#eaeef2] text-[#1f2328] hover:bg-[#d8dee4]',
+        iconBtn: 'text-[#57606a] hover:bg-[#eaeef2] hover:text-[#1f2328]',
+        muted: 'text-[#57606a]',
+        tabActive: 'bg-[#eaeef2] text-[#1a7f37] font-semibold',
+        modal: 'border-[#d0d7de] bg-white text-[#1f2328]',
+      };
+
   return (
-    <div
-      className={`flex h-full w-full flex-col overflow-hidden ${
-        effectiveDark ? 'bg-[#0f1117] text-[#e6edf3]' : 'bg-white text-[#1f2328]'
-      }`}
-    >
+    <div className={`flex h-full w-full flex-col overflow-hidden ${ui.root}`}>
       {prefs.workspace.showToolbar && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262b36] bg-[#161922] px-3 py-2 text-xs text-[#e6edf3]">
+        <div className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs ${ui.bar}`}>
           <div className="flex items-center gap-1.5">
             <select
               aria-label="Language"
               value={selectedLang}
               onChange={(e) => setSelectedLang(e.target.value)}
-              className="rounded border border-[#262b36] bg-[#0f1117] px-2 py-1 text-xs"
+              className={`rounded border px-2 py-1 text-xs ${ui.input}`}
             >
               {languages.map((l) => (
                 <option key={l.value} value={l.value}>
@@ -355,7 +376,7 @@ export function WorkspaceApp({
                   editor: { ...prefs.editor, fontSizePx: Number(e.target.value) },
                 })
               }
-              className="rounded border border-[#262b36] bg-[#0f1117] px-1.5 py-1 text-xs"
+              className={`rounded border px-1.5 py-1 text-xs ${ui.input}`}
             >
               {[12, 13, 14, 15, 16, 18, 20].map((sz) => (
                 <option key={sz} value={sz}>
@@ -368,7 +389,7 @@ export function WorkspaceApp({
               type="button"
               title="Undo"
               onClick={() => editorRef.current?.triggerUndo()}
-              className="rounded p-1.5 text-[#8b949e] hover:bg-[#21262d] hover:text-white"
+              className={`rounded p-1.5 ${ui.iconBtn}`}
             >
               <Undo2 className="h-3.5 w-3.5" />
             </button>
@@ -376,7 +397,7 @@ export function WorkspaceApp({
               type="button"
               title="Redo"
               onClick={() => editorRef.current?.triggerRedo()}
-              className="rounded p-1.5 text-[#8b949e] hover:bg-[#21262d] hover:text-white"
+              className={`rounded p-1.5 ${ui.iconBtn}`}
             >
               <Redo2 className="h-3.5 w-3.5" />
             </button>
@@ -384,7 +405,7 @@ export function WorkspaceApp({
               type="button"
               title="Indent"
               onClick={() => editorRef.current?.triggerIndent()}
-              className="rounded p-1.5 text-[#8b949e] hover:bg-[#21262d] hover:text-white"
+              className={`rounded p-1.5 ${ui.iconBtn}`}
             >
               <Indent className="h-3.5 w-3.5" />
             </button>
@@ -392,7 +413,7 @@ export function WorkspaceApp({
               type="button"
               title="Search"
               onClick={() => editorRef.current?.triggerSearch()}
-              className="rounded p-1.5 text-[#8b949e] hover:bg-[#21262d] hover:text-white"
+              className={`rounded p-1.5 ${ui.iconBtn}`}
             >
               <Search className="h-3.5 w-3.5" />
             </button>
@@ -400,7 +421,7 @@ export function WorkspaceApp({
               type="button"
               title="Reset to template"
               onClick={() => setConfirmResetOpen(true)}
-              className="rounded p-1.5 text-[#8b949e] hover:bg-[#21262d] hover:text-[#f85149]"
+              className={`rounded p-1.5 ${ui.iconBtn} hover:text-[#f85149]`}
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -415,10 +436,10 @@ export function WorkspaceApp({
                 setTimerRunning(false);
                 setTimerSeconds(0);
               }}
-              className={`inline-flex items-center gap-1 rounded border border-[#262b36] px-2 py-1 font-mono text-[11px] ${
+              className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[11px] ${
                 timerRunning
-                  ? 'bg-[#1f6feb22] text-[#58a6ff]'
-                  : 'bg-[#0f1117] text-[#8b949e] hover:text-white'
+                  ? 'border-[#1f6feb55] bg-[#1f6feb22] text-[#0969da]'
+                  : `${ui.input} ${ui.muted}`
               }`}
             >
               <Clock className="h-3 w-3" />
@@ -429,8 +450,8 @@ export function WorkspaceApp({
                 type="button"
                 title="Bookmark problem"
                 onClick={handleToggleBookmark}
-                className={`rounded p-1.5 hover:bg-[#21262d] ${
-                  bookmarked ? 'text-[#d29922]' : 'text-[#8b949e]'
+                className={`rounded p-1.5 ${
+                  bookmarked ? 'text-[#d29922]' : ui.iconBtn
                 }`}
               >
                 <Bookmark className="h-3.5 w-3.5" fill={bookmarked ? 'currentColor' : 'none'} />
@@ -440,7 +461,7 @@ export function WorkspaceApp({
               type="button"
               title="Editor settings"
               onClick={() => setSettingsOpen(true)}
-              className="rounded p-1.5 text-[#8b949e] hover:bg-[#21262d] hover:text-white"
+              className={`rounded p-1.5 ${ui.iconBtn}`}
             >
               <Settings className="h-3.5 w-3.5" />
             </button>
@@ -449,7 +470,7 @@ export function WorkspaceApp({
                 type="button"
                 title={isFullscreen ? 'Exit full-screen' : 'Full-screen editor'}
                 onClick={onToggleFullscreen}
-                className="rounded p-1.5 text-[#8b949e] hover:bg-[#21262d] hover:text-white"
+                className={`rounded p-1.5 ${ui.iconBtn}`}
               >
                 {isFullscreen ? (
                   <Minimize2 className="h-3.5 w-3.5" />
@@ -463,9 +484,9 @@ export function WorkspaceApp({
               disabled={running}
               onClick={executeRun}
               title="Run against sample/custom input (Wandbox)"
-              className="inline-flex items-center gap-1 rounded bg-[#21262d] px-2.5 py-1 font-medium text-[#e6edf3] hover:bg-[#30363d] disabled:opacity-50"
+              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium disabled:opacity-50 ${ui.btn}`}
             >
-              <Play className="h-3.5 w-3.5 text-[#58a6ff]" />
+              <Play className="h-3.5 w-3.5 text-[#0969da]" />
               {running ? 'Running...' : 'Run'}
             </button>
             <button
@@ -504,8 +525,8 @@ export function WorkspaceApp({
       </div>
 
       {drawerOpen && (
-        <div className="border-t border-[#262b36] bg-[#161922] text-xs text-[#e6edf3]">
-          <div className="flex items-center justify-between border-b border-[#262b36] px-3 py-1.5">
+        <div className={`border-t text-xs ${ui.bar}`}>
+          <div className={`flex items-center justify-between border-b px-3 py-1.5 ${effectiveDark ? 'border-[#262b36]' : 'border-[#d0d7de]'}`}>
             <div className="flex gap-2">
               {(['run', 'verdict', 'notes', 'drafts'] as const).map((t) => (
                 <button
@@ -513,7 +534,7 @@ export function WorkspaceApp({
                   type="button"
                   onClick={() => setDrawerTab(t)}
                   className={`rounded px-2 py-0.5 capitalize ${
-                    drawerTab === t ? 'bg-[#21262d] text-[#3fb950]' : 'text-[#8b949e]'
+                    drawerTab === t ? ui.tabActive : ui.muted
                   }`}
                 >
                   {t}
@@ -523,7 +544,7 @@ export function WorkspaceApp({
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              className="text-[#8b949e] hover:text-white"
+              className={ui.muted}
             >
               Close
             </button>
@@ -534,13 +555,13 @@ export function WorkspaceApp({
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <div className="mb-1 flex items-center justify-between text-[11px] text-[#8b949e]">
+                    <div className={`mb-1 flex items-center justify-between text-[11px] ${ui.muted}`}>
                       <span>Input (stdin)</span>
                       {sampleTest.input && (
                         <button
                           type="button"
                           onClick={() => setStdinText(sampleTest.input)}
-                          className="text-[#58a6ff] hover:underline"
+                          className="text-[#0969da] hover:underline"
                         >
                           Use Sample
                         </button>
@@ -550,11 +571,11 @@ export function WorkspaceApp({
                       rows={3}
                       value={stdinText}
                       onChange={(e) => setStdinText(e.target.value)}
-                      className="w-full rounded border border-[#262b36] bg-[#0f1117] p-1.5 font-mono text-[11px] text-[#e6edf3] outline-none"
+                      className={`w-full rounded border p-1.5 font-mono text-[11px] outline-none ${ui.input}`}
                     />
                   </div>
                   <div>
-                    <div className="mb-1 flex items-center justify-between text-[11px] text-[#8b949e]">
+                    <div className={`mb-1 flex items-center justify-between text-[11px] ${ui.muted}`}>
                       <span>Output (stdout)</span>
                       {runResult && (
                         <span>
@@ -567,7 +588,7 @@ export function WorkspaceApp({
                         </span>
                       )}
                     </div>
-                    <pre className="h-[66px] overflow-auto rounded border border-[#262b36] bg-[#0f1117] p-1.5 font-mono text-[11px] text-[#e6edf3]">
+                    <pre className={`h-[66px] overflow-auto rounded border p-1.5 font-mono text-[11px] ${ui.input}`}>
                       {running
                         ? 'Compiling & running...'
                         : runResult?.error ||
@@ -589,10 +610,10 @@ export function WorkspaceApp({
                     <div
                       className={
                         submitOutcome.verdict === 'ACCEPTED'
-                          ? 'font-semibold text-[#3fb950]'
+                          ? 'font-semibold text-[#1a7f37]'
                           : submitOutcome.ok
                             ? 'font-semibold text-[#d29922]'
-                            : 'text-[#f85149]'
+                            : 'text-[#cf222e]'
                       }
                     >
                       {submitOutcome.message}
@@ -601,7 +622,7 @@ export function WorkspaceApp({
                       {submitOutcome.resultUrl && (
                         <a
                           href={submitOutcome.resultUrl}
-                          className="inline-block text-[#58a6ff] underline"
+                          className="inline-block text-[#0969da] underline"
                         >
                           Open CSES Result Page
                         </a>
@@ -609,13 +630,13 @@ export function WorkspaceApp({
                       {!submitOutcome.ok && (
                         <a
                           href={submitOutcome.fallbackUrl}
-                          className="inline-block text-[#58a6ff] underline"
+                          className="inline-block text-[#0969da] underline"
                         >
                           Open Native CSES Submit Page
                         </a>
                       )}
                       {submitOutcome.sessionExpired && (
-                        <a href="/login" className="inline-block text-[#58a6ff] underline">
+                        <a href="/login" className="inline-block text-[#0969da] underline">
                           Go to CSES Login
                         </a>
                       )}
@@ -623,7 +644,7 @@ export function WorkspaceApp({
                   </div>
                 )}
                 {!submitting && !submitOutcome && (
-                  <div className="text-[#8b949e]">Click Submit to send your code to CSES.</div>
+                  <div className={ui.muted}>Click Submit to send your code to CSES.</div>
                 )}
               </div>
             )}
@@ -635,7 +656,7 @@ export function WorkspaceApp({
                   placeholder="Personal problem notes (saved locally, plain text)..."
                   value={noteText}
                   onChange={(e) => handleSaveNote(e.target.value)}
-                  className="w-full rounded border border-[#262b36] bg-[#0f1117] p-2 text-xs text-[#e6edf3] outline-none"
+                  className={`w-full rounded border p-2 text-xs outline-none ${ui.input}`}
                 />
                 {noteStatus && <span className="text-[11px] text-[#3fb950]">{noteStatus}</span>}
               </div>
@@ -646,7 +667,7 @@ export function WorkspaceApp({
                 {(loadedDraft.draftRecord?.versions ?? []).map((v, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between rounded border border-[#262b36] bg-[#0f1117] px-2.5 py-1.5"
+                    className={`flex items-center justify-between rounded border px-2.5 py-1.5 ${ui.input}`}
                   >
                     <span>
                       {v.language} — {new Date(v.savedAt).toLocaleString()}
@@ -654,14 +675,14 @@ export function WorkspaceApp({
                     <button
                       type="button"
                       onClick={() => editorRef.current?.setValue(v.code)}
-                      className="rounded bg-[#21262d] px-2 py-0.5 hover:bg-[#30363d]"
+                      className={`rounded px-2 py-0.5 ${ui.btn}`}
                     >
                       Restore
                     </button>
                   </div>
                 ))}
                 {(loadedDraft.draftRecord?.versions ?? []).length === 0 && (
-                  <div className="text-[#8b949e]">
+                  <div className={ui.muted}>
                     No snapshots yet. Press {prefs.shortcuts.saveDraft} to create one.
                   </div>
                 )}
@@ -672,7 +693,7 @@ export function WorkspaceApp({
       )}
 
       {prefs.workspace.showStatusBar && (
-        <div className="flex items-center justify-between border-t border-[#262b36] bg-[#161922] px-3 py-1 text-[11px] text-[#8b949e]">
+        <div className={`flex items-center justify-between border-t px-3 py-1 text-[11px] ${ui.bar} ${ui.muted}`}>
           <div className="flex items-center gap-3">
             <span>Problem #{problemId}</span>
             <span>{saveStatus}</span>
@@ -684,7 +705,7 @@ export function WorkspaceApp({
                 setDrawerOpen(true);
                 setDrawerTab('run');
               }}
-              className="hover:text-white"
+              className="hover:underline"
             >
               Run Output
             </button>
@@ -694,7 +715,7 @@ export function WorkspaceApp({
                 setDrawerOpen(true);
                 setDrawerTab('verdict');
               }}
-              className="hover:text-white"
+              className="hover:underline"
             >
               Verdict
             </button>
@@ -705,7 +726,7 @@ export function WorkspaceApp({
                   setDrawerOpen(true);
                   setDrawerTab('notes');
                 }}
-                className="hover:text-white"
+                className="hover:underline"
               >
                 Notes
               </button>
@@ -716,7 +737,7 @@ export function WorkspaceApp({
                 setDrawerOpen(true);
                 setDrawerTab('drafts');
               }}
-              className="hover:text-white"
+              className="hover:underline"
             >
               Drafts
             </button>
@@ -726,16 +747,16 @@ export function WorkspaceApp({
 
       {confirmSubmitOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-          <div className="w-80 rounded-lg border border-[#262b36] bg-[#161922] p-4 text-xs text-[#e6edf3] shadow-xl">
+          <div className={`w-80 rounded-lg border p-4 text-xs shadow-xl ${ui.modal}`}>
             <h3 className="mb-2 text-sm font-semibold">Submit to CSES?</h3>
-            <p className="mb-4 text-[#8b949e]">
+            <p className={`mb-4 ${ui.muted}`}>
               Submit current <strong>{selectedLang}</strong> code for Problem #{problemId}.
             </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmSubmitOpen(false)}
-                className="rounded bg-[#21262d] px-3 py-1.5"
+                className={`rounded px-3 py-1.5 ${ui.btn}`}
               >
                 Cancel
               </button>
@@ -753,9 +774,9 @@ export function WorkspaceApp({
 
       {confirmResetOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-          <div className="w-80 rounded-lg border border-[#262b36] bg-[#161922] p-4 text-xs text-[#e6edf3] shadow-xl">
+          <div className={`w-80 rounded-lg border p-4 text-xs shadow-xl ${ui.modal}`}>
             <h3 className="mb-2 text-sm font-semibold">Reset Editor?</h3>
-            <p className="mb-4 text-[#8b949e]">
+            <p className={`mb-4 ${ui.muted}`}>
               Replace current editor contents with your {selectedLang} template? A snapshot will be
               saved first.
             </p>
@@ -763,7 +784,7 @@ export function WorkspaceApp({
               <button
                 type="button"
                 onClick={() => setConfirmResetOpen(false)}
-                className="rounded bg-[#21262d] px-3 py-1.5"
+                className={`rounded px-3 py-1.5 ${ui.btn}`}
               >
                 Cancel
               </button>

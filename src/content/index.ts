@@ -43,9 +43,10 @@ async function injectProblemNavigationBar(taskId: number): Promise<void> {
   meta.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
 
   const idBadge = document.createElement('span');
+  idBadge.className = 'cses-enh-id-badge';
   idBadge.textContent = `#${current.id}`;
   idBadge.style.cssText =
-    'background:#21262d;color:#8b949e;padding:2px 8px;border-radius:9999px;font-weight:600;';
+    'padding:2px 8px;border-radius:9999px;font-weight:600;';
   meta.appendChild(idBadge);
 
   if (cat) {
@@ -67,9 +68,10 @@ async function injectProblemNavigationBar(taskId: number): Promise<void> {
 
   const makeNavLink = (label: string, url: string | null) => {
     const a = document.createElement('a');
+    a.className = 'cses-enh-nav-pill';
     a.textContent = label;
     a.style.cssText =
-      'padding:3px 10px;border-radius:6px;border:1px solid #30363d;background:#21262d;color:#e6edf3;text-decoration:none;font-size:12px;';
+      'padding:3px 10px;border-radius:6px;text-decoration:none;font-size:12px;';
     if (url) {
       a.href = url;
     } else {

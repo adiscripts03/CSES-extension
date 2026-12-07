@@ -43,8 +43,9 @@ export function mountSplitWorkspace(
   leftPane.style.cssText = `width:${ratio * 100}%;min-width:300px;overflow-y:auto;padding:12px 16px;`;
 
   const splitter = document.createElement('div');
+  splitter.className = 'cses-enh-splitter';
   splitter.style.cssText =
-    'width:5px;cursor:col-resize;background:#262b36;flex-shrink:0;';
+    'width:5px;cursor:col-resize;background:#d0d7de;flex-shrink:0;';
 
   const rightPane = document.createElement('div');
   rightPane.className = 'cses-enh-right-pane';
