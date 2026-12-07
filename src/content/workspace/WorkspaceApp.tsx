@@ -1,0 +1,793 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Bookmark,
+  Clock,
+  Maximize2,
+  Minimize2,
+  Play,
+  Redo2,
+  RotateCcw,
+  Send,
+  Settings,
+  Undo2,
+  Indent,
+  Search,
+} from 'lucide-react';
+import {
+  getDraft,
+  getNote,
+  getTemplate,
+  saveDraft,
+  saveNote,
+  saveSubmission,
+} from '../../shared/idb';
+import { savePreferences } from '../../shared/preferences';
+import { loadBookmarksMap, saveBookmark } from '../../shared/storage';
+import { BUILTIN_DEFAULT_TEMPLATES, resolveTemplateCursor } from '../../shared/templateUtils';
+import type {
+  CodeDraft,
+  Preferences,
+  RunCodeResult,
+  SubmissionRecord,
+} from '../../shared/types';
+import {
+  fetchSubmitForm,
+  getFallbackLanguages,
+  submitSolutionToCses,
+  type SubmitOutcome,
+} from '../submission/SubmissionBridge';
+import { CodeMirrorPane, type CodeMirrorHandle } from './CodeMirrorPane';
+import { EditorSettingsModal } from './EditorSettingsModal';
+import { extractFirstSampleTest } from './SampleCopy';
+
+interface WorkspaceAppProps {
+  problemId: number;
+  initialPreferences: Preferences;
+  shadowRoot: ShadowRoot;
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
+  onSplitRatioChange: (ratio: number) => void;
+}
+
+type DrawerTab = 'run' | 'verdict' | 'notes' | 'drafts';
+
+export function WorkspaceApp({
+  problemId,
+  initialPreferences,
+  shadowRoot,
+  isFullscreen,
+  onToggleFullscreen,
+  onSplitRatioChange,
+}: WorkspaceAppProps) {
+  const editorRef = useRef<CodeMirrorHandle | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
+
+  const [prefs, setPrefs] = useState<Preferences>(initialPreferences);
+  const [languages, setLanguages] = useState<Array<{ value: string; label: string }>>(
+    getFallbackLanguages(),
+  );
+  const [selectedLang, setSelectedLang] = useState<string>(initialPreferences.editor.defaultLanguage);
+  const [loadedDraft, setLoadedDraft] = useState<{
+    code: string;
+    cursorOffset?: number;
+    ready: boolean;
+    draftRecord?: CodeDraft;
+  }>({ code: '', ready: false });
+  const [saveStatus, setSaveStatus] = useState<string>('Ready');
+
+  const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>('run');
+  const [running, setRunning] = useState<boolean>(false);
+  const [runResult, setRunResult] = useState<RunCodeResult | null>(null);
+  const [sampleTest] = useState(() => extractFirstSampleTest());
+  const [stdinText, setStdinText] = useState<string>(() => extractFirstSampleTest().input);
+
+  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [submitOutcome, setSubmitOutcome] = useState<SubmitOutcome | null>(null);
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState<boolean>(false);
+  const [confirmResetOpen, setConfirmResetOpen] = useState<boolean>(false);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+
+  const [noteText, setNoteText] = useState<string>('');
+  const [noteStatus, setNoteStatus] = useState<string>('');
+  const [bookmarked, setBookmarked] = useState<boolean>(false);
+
+  const [timerRunning, setTimerRunning] = useState<boolean>(false);
+  const [timerSeconds, setTimerSeconds] = useState<number>(0);
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const id = window.setInterval(() => setTimerSeconds((s) => s + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [timerRunning]);
+
+  const formatTimer = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
+  const [csesDark, setCsesDark] = useState<boolean>(() => {
+    try {
+      const el = document.getElementById('darkmode-enabled');
+      return el ? JSON.parse(el.textContent || 'false') : false;
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const onTheme = () => {
+      try {
+        const el = document.getElementById('darkmode-enabled');
+        setCsesDark(el ? JSON.parse(el.textContent || 'false') : false);
+      } catch {
+        setCsesDark(false);
+      }
+    };
+    document.addEventListener('theme-changed', onTheme);
+    return () => document.removeEventListener('theme-changed', onTheme);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [draft, note, bookmarks, formResult] = await Promise.all([
+        getDraft(problemId),
+        getNote(problemId),
+        loadBookmarksMap(),
+        fetchSubmitForm(problemId),
+      ]);
+
+      if (cancelled) return;
+
+      if (formResult.form?.languages?.length) {
+        setLanguages(formResult.form.languages);
+      }
+
+      if (draft) {
+        setSelectedLang(draft.language);
+        setLoadedDraft({
+          code: draft.code,
+          ready: true,
+          draftRecord: draft,
+        });
+        setSaveStatus('Restored local draft');
+      } else {
+        const available = formResult.form?.languages ?? getFallbackLanguages();
+        const prefLang = initialPreferences.editor.defaultLanguage;
+        const matchedCpp =
+          available.find((l) => l.value === prefLang) ??
+          available.find((l) => l.value.toLowerCase().includes('c++')) ??
+          available[0];
+        const lang = matchedCpp?.value ?? prefLang;
+        const customTpl = await getTemplate(lang);
+        const rawTpl =
+          customTpl?.code ??
+          BUILTIN_DEFAULT_TEMPLATES[lang] ??
+          BUILTIN_DEFAULT_TEMPLATES['C++20'] ??
+          '';
+        const resolved = resolveTemplateCursor(rawTpl);
+        setSelectedLang(lang);
+        setLoadedDraft({
+          code: resolved.code,
+          cursorOffset: resolved.cursorOffset,
+          ready: true,
+        });
+        setSaveStatus('New draft from template');
+      }
+
+      if (note) setNoteText(note.content);
+      setBookmarked(Boolean(bookmarks[problemId]?.bookmarked));
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [problemId, initialPreferences.editor.defaultLanguage]);
+
+  const handleCodeChange = useCallback(
+    (code: string) => {
+      setSaveStatus('Unsaved...');
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = window.setTimeout(async () => {
+        const saved = await saveDraft(problemId, selectedLang, code, false);
+        setLoadedDraft((prev) => ({ ...prev, draftRecord: saved }));
+        setSaveStatus(`Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
+      }, 500);
+    },
+    [problemId, selectedLang],
+  );
+
+  const handleManualSave = useCallback(async () => {
+    const code = editorRef.current?.getValue() ?? '';
+    const saved = await saveDraft(problemId, selectedLang, code, true);
+    setLoadedDraft((prev) => ({ ...prev, draftRecord: saved }));
+    setSaveStatus('Snapshot saved');
+  }, [problemId, selectedLang]);
+
+  const executeRun = useCallback(async () => {
+    const code = editorRef.current?.getValue() ?? '';
+    if (!code.trim()) return;
+    setRunning(true);
+    setDrawerOpen(true);
+    setDrawerTab('run');
+
+    try {
+      const resp = await chrome.runtime.sendMessage({
+        type: 'RUN_CODE',
+        payload: { language: selectedLang, code, stdin: stdinText },
+      });
+      if (resp?.ok && resp.data) {
+        setRunResult(resp.data as RunCodeResult);
+      } else {
+        setRunResult({
+          ok: false,
+          stdout: '',
+          stderr: '',
+          compilerError: '',
+          exitCode: '-1',
+          elapsedMs: 0,
+          error: resp?.error || 'Runner error',
+        });
+      }
+    } catch (err) {
+      setRunResult({
+        ok: false,
+        stdout: '',
+        stderr: '',
+        compilerError: '',
+        exitCode: '-1',
+        elapsedMs: 0,
+        error: String(err),
+      });
+    } finally {
+      setRunning(false);
+    }
+  }, [selectedLang, stdinText]);
+
+  const executeSubmit = useCallback(async () => {
+    setConfirmSubmitOpen(false);
+    const code = editorRef.current?.getValue() ?? '';
+    if (!code.trim()) return;
+
+    await saveDraft(problemId, selectedLang, code, true);
+    setSubmitting(true);
+    setDrawerOpen(true);
+    setDrawerTab('verdict');
+
+    const outcome = await submitSolutionToCses(problemId, selectedLang, code);
+    if (!outcome.ok) {
+      navigator.clipboard.writeText(code).catch(() => {});
+    }
+    setSubmitOutcome(outcome);
+    setSubmitting(false);
+
+    if (outcome.ok) {
+      const record: SubmissionRecord = {
+        id: outcome.submissionId ?? crypto.randomUUID(),
+        problemId,
+        language: selectedLang,
+        verdict: outcome.verdict,
+        submittedAt: Date.now(),
+        source: 'extension_submit',
+      };
+      await saveSubmission(record);
+    }
+  }, [problemId, selectedLang]);
+
+  const handleSubmitShortcut = useCallback(() => {
+    if (prefs.shortcuts.confirmSubmitShortcut) {
+      setConfirmSubmitOpen(true);
+    } else {
+      executeSubmit();
+    }
+  }, [prefs.shortcuts.confirmSubmitShortcut, executeSubmit]);
+
+  const handleResetToTemplate = async () => {
+    setConfirmResetOpen(false);
+    const customTpl = await getTemplate(selectedLang);
+    const rawTpl = customTpl?.code ?? BUILTIN_DEFAULT_TEMPLATES[selectedLang] ?? '';
+    const resolved = resolveTemplateCursor(rawTpl);
+    editorRef.current?.setValue(resolved.code, resolved.cursorOffset);
+    await saveDraft(problemId, selectedLang, resolved.code, true);
+    setSaveStatus('Reset to template');
+  };
+
+  const handleUpdatePreferences = async (next: Preferences) => {
+    const saved = await savePreferences(next);
+    setPrefs(saved);
+    onSplitRatioChange(saved.workspace.splitRatio);
+  };
+
+  const handleToggleBookmark = async () => {
+    const next = !bookmarked;
+    setBookmarked(next);
+    const all = await loadBookmarksMap();
+    const existing = all[problemId];
+    await saveBookmark({
+      problemId,
+      bookmarked: next,
+      tags: existing?.tags ?? [],
+      updatedAt: Date.now(),
+    });
+  };
+
+  const handleSaveNote = async (val: string) => {
+    setNoteText(val);
+    await saveNote(problemId, val);
+    setNoteStatus('Saved');
+    setTimeout(() => setNoteStatus(''), 1200);
+  };
+
+  const isDark =
+    prefs.editor.theme === 'dark' || (prefs.editor.theme === 'sync' && csesDark) || true;
+  const effectiveDark = prefs.editor.theme === 'light' ? false : prefs.editor.theme === 'dark' ? true : csesDark;
+
+  return (
+    <div
+      className={`flex h-full w-full flex-col overflow-hidden ${
+        effectiveDark ? 'bg-[#0f1117] text-[#e6edf3]' : 'bg-white text-[#1f2328]'
+      }`}
+    >
+      {prefs.workspace.showToolbar && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262b36] bg-[#161922] px-3 py-2 text-xs text-[#e6edf3]">
+          <div className="flex items-center gap-1.5">
+            <select
+              aria-label="Language"
+              value={selectedLang}
+              onChange={(e) => setSelectedLang(e.target.value)}
+              className="rounded border border-[#262b36] bg-[#0f1117] px-2 py-1 text-xs"
+            >
+              {languages.map((l) => (
+                <option key={l.value} value={l.value}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Font size"
+              value={prefs.editor.fontSizePx}
+              onChange={(e) =>
+                handleUpdatePreferences({
+                  ...prefs,
+                  editor: { ...prefs.editor, fontSizePx: Number(e.target.value) },
+                })
+              }
+              className="rounded border border-[#262b36] bg-[#0f1117] px-1.5 py-1 text-xs"
+            >
+              {[12, 13, 14, 15, 16, 18, 20].map((sz) => (
+                <option key={sz} value={sz}>
+                  {sz}px
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              title="Undo"
+              onClick={() => editorRef.current?.triggerUndo()}
+              className="rounded p-1.5 text-[#8b949e] hover:bg-[#21262d] hover:text-white"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Redo"
+              onClick={() => editorRef.current?.triggerRedo()}
+              className="rounded p-1.5 text-[#8b949e] hover:bg-[#21262d] hover:text-white"
+            >
+              <Redo2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Indent"
+              onClick={() => editorRef.current?.triggerIndent()}
+              className="rounded p-1.5 text-[#8b949e] hover:bg-[#21262d] hover:text-white"
+            >
+              <Indent className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Search"
+              onClick={() => editorRef.current?.triggerSearch()}
+              className="rounded p-1.5 text-[#8b949e] hover:bg-[#21262d] hover:text-white"
+            >
+              <Search className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Reset to template"
+              onClick={() => setConfirmResetOpen(true)}
+              className="rounded p-1.5 text-[#8b949e] hover:bg-[#21262d] hover:text-[#f85149]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              title="Stopwatch (Click to start/pause, double-click to reset)"
+              onClick={() => setTimerRunning((r) => !r)}
+              onDoubleClick={() => {
+                setTimerRunning(false);
+                setTimerSeconds(0);
+              }}
+              className={`inline-flex items-center gap-1 rounded border border-[#262b36] px-2 py-1 font-mono text-[11px] ${
+                timerRunning
+                  ? 'bg-[#1f6feb22] text-[#58a6ff]'
+                  : 'bg-[#0f1117] text-[#8b949e] hover:text-white'
+              }`}
+            >
+              <Clock className="h-3 w-3" />
+              {formatTimer(timerSeconds)}
+            </button>
+            {prefs.features.bookmarks && (
+              <button
+                type="button"
+                title="Bookmark problem"
+                onClick={handleToggleBookmark}
+                className={`rounded p-1.5 hover:bg-[#21262d] ${
+                  bookmarked ? 'text-[#d29922]' : 'text-[#8b949e]'
+                }`}
+              >
+                <Bookmark className="h-3.5 w-3.5" fill={bookmarked ? 'currentColor' : 'none'} />
+              </button>
+            )}
+            <button
+              type="button"
+              title="Editor settings"
+              onClick={() => setSettingsOpen(true)}
+              className="rounded p-1.5 text-[#8b949e] hover:bg-[#21262d] hover:text-white"
+            >
+              <Settings className="h-3.5 w-3.5" />
+            </button>
+            {prefs.features.focusMode && (
+              <button
+                type="button"
+                title={isFullscreen ? 'Exit full-screen' : 'Full-screen editor'}
+                onClick={onToggleFullscreen}
+                className="rounded p-1.5 text-[#8b949e] hover:bg-[#21262d] hover:text-white"
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" />
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={running}
+              onClick={executeRun}
+              title="Run against sample/custom input (Wandbox)"
+              className="inline-flex items-center gap-1 rounded bg-[#21262d] px-2.5 py-1 font-medium text-[#e6edf3] hover:bg-[#30363d] disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5 text-[#58a6ff]" />
+              {running ? 'Running...' : 'Run'}
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={executeSubmit}
+              className="inline-flex items-center gap-1.5 rounded bg-[#238636] px-3 py-1 font-medium text-white hover:bg-[#2ea043] disabled:opacity-50"
+            >
+              <Send className="h-3.5 w-3.5" />
+              {submitting ? 'Submitting...' : 'Submit'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="min-h-0 flex-1">
+        {loadedDraft.ready && isDark !== undefined ? (
+          <CodeMirrorPane
+            ref={editorRef}
+            initialCode={loadedDraft.code}
+            initialCursorOffset={loadedDraft.cursorOffset}
+            language={selectedLang}
+            isDark={effectiveDark}
+            editorSettings={prefs.editor}
+            shortcuts={prefs.shortcuts}
+            shadowRoot={shadowRoot}
+            onChange={handleCodeChange}
+            onSaveShortcut={handleManualSave}
+            onSubmitShortcut={handleSubmitShortcut}
+            onToggleFullscreen={onToggleFullscreen}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
+        ) : (
+          <div className="p-4 text-xs text-[#8b949e]">Loading editor...</div>
+        )}
+      </div>
+
+      {drawerOpen && (
+        <div className="border-t border-[#262b36] bg-[#161922] text-xs text-[#e6edf3]">
+          <div className="flex items-center justify-between border-b border-[#262b36] px-3 py-1.5">
+            <div className="flex gap-2">
+              {(['run', 'verdict', 'notes', 'drafts'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setDrawerTab(t)}
+                  className={`rounded px-2 py-0.5 capitalize ${
+                    drawerTab === t ? 'bg-[#21262d] text-[#3fb950]' : 'text-[#8b949e]'
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              className="text-[#8b949e] hover:text-white"
+            >
+              Close
+            </button>
+          </div>
+
+          <div className="max-h-56 overflow-y-auto p-3">
+            {drawerTab === 'run' && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <div className="mb-1 flex items-center justify-between text-[11px] text-[#8b949e]">
+                      <span>Input (stdin)</span>
+                      {sampleTest.input && (
+                        <button
+                          type="button"
+                          onClick={() => setStdinText(sampleTest.input)}
+                          className="text-[#58a6ff] hover:underline"
+                        >
+                          Use Sample
+                        </button>
+                      )}
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={stdinText}
+                      onChange={(e) => setStdinText(e.target.value)}
+                      className="w-full rounded border border-[#262b36] bg-[#0f1117] p-1.5 font-mono text-[11px] text-[#e6edf3] outline-none"
+                    />
+                  </div>
+                  <div>
+                    <div className="mb-1 flex items-center justify-between text-[11px] text-[#8b949e]">
+                      <span>Output (stdout)</span>
+                      {runResult && (
+                        <span>
+                          {runResult.elapsedMs} ms
+                          {sampleTest.output &&
+                            runResult.ok &&
+                            (runResult.stdout.trim() === sampleTest.output.trim()
+                              ? ' · Sample Passed'
+                              : ' · Output Mismatch')}
+                        </span>
+                      )}
+                    </div>
+                    <pre className="h-[66px] overflow-auto rounded border border-[#262b36] bg-[#0f1117] p-1.5 font-mono text-[11px] text-[#e6edf3]">
+                      {running
+                        ? 'Compiling & running...'
+                        : runResult?.error ||
+                          runResult?.compilerError ||
+                          runResult?.stderr ||
+                          runResult?.stdout ||
+                          '(Click Run to execute)'}
+                    </pre>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {drawerTab === 'verdict' && (
+              <div>
+                {submitting && <div className="text-[#d29922]">Submitting to CSES...</div>}
+                {!submitting && submitOutcome && (
+                  <div className="space-y-1.5">
+                    <div
+                      className={
+                        submitOutcome.verdict === 'ACCEPTED'
+                          ? 'font-semibold text-[#3fb950]'
+                          : submitOutcome.ok
+                            ? 'font-semibold text-[#d29922]'
+                            : 'text-[#f85149]'
+                      }
+                    >
+                      {submitOutcome.message}
+                    </div>
+                    <div className="flex gap-3">
+                      {submitOutcome.resultUrl && (
+                        <a
+                          href={submitOutcome.resultUrl}
+                          className="inline-block text-[#58a6ff] underline"
+                        >
+                          Open CSES Result Page
+                        </a>
+                      )}
+                      {!submitOutcome.ok && (
+                        <a
+                          href={submitOutcome.fallbackUrl}
+                          className="inline-block text-[#58a6ff] underline"
+                        >
+                          Open Native CSES Submit Page
+                        </a>
+                      )}
+                      {submitOutcome.sessionExpired && (
+                        <a href="/login" className="inline-block text-[#58a6ff] underline">
+                          Go to CSES Login
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {!submitting && !submitOutcome && (
+                  <div className="text-[#8b949e]">Click Submit to send your code to CSES.</div>
+                )}
+              </div>
+            )}
+
+            {drawerTab === 'notes' && (
+              <div className="space-y-1.5">
+                <textarea
+                  rows={4}
+                  placeholder="Personal problem notes (saved locally, plain text)..."
+                  value={noteText}
+                  onChange={(e) => handleSaveNote(e.target.value)}
+                  className="w-full rounded border border-[#262b36] bg-[#0f1117] p-2 text-xs text-[#e6edf3] outline-none"
+                />
+                {noteStatus && <span className="text-[11px] text-[#3fb950]">{noteStatus}</span>}
+              </div>
+            )}
+
+            {drawerTab === 'drafts' && (
+              <div className="space-y-1.5">
+                {(loadedDraft.draftRecord?.versions ?? []).map((v, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between rounded border border-[#262b36] bg-[#0f1117] px-2.5 py-1.5"
+                  >
+                    <span>
+                      {v.language} — {new Date(v.savedAt).toLocaleString()}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => editorRef.current?.setValue(v.code)}
+                      className="rounded bg-[#21262d] px-2 py-0.5 hover:bg-[#30363d]"
+                    >
+                      Restore
+                    </button>
+                  </div>
+                ))}
+                {(loadedDraft.draftRecord?.versions ?? []).length === 0 && (
+                  <div className="text-[#8b949e]">
+                    No snapshots yet. Press {prefs.shortcuts.saveDraft} to create one.
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {prefs.workspace.showStatusBar && (
+        <div className="flex items-center justify-between border-t border-[#262b36] bg-[#161922] px-3 py-1 text-[11px] text-[#8b949e]">
+          <div className="flex items-center gap-3">
+            <span>Problem #{problemId}</span>
+            <span>{saveStatus}</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setDrawerOpen(true);
+                setDrawerTab('run');
+              }}
+              className="hover:text-white"
+            >
+              Run Output
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDrawerOpen(true);
+                setDrawerTab('verdict');
+              }}
+              className="hover:text-white"
+            >
+              Verdict
+            </button>
+            {prefs.features.notes && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(true);
+                  setDrawerTab('notes');
+                }}
+                className="hover:text-white"
+              >
+                Notes
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setDrawerOpen(true);
+                setDrawerTab('drafts');
+              }}
+              className="hover:text-white"
+            >
+              Drafts
+            </button>
+          </div>
+        </div>
+      )}
+
+      {confirmSubmitOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+          <div className="w-80 rounded-lg border border-[#262b36] bg-[#161922] p-4 text-xs text-[#e6edf3] shadow-xl">
+            <h3 className="mb-2 text-sm font-semibold">Submit to CSES?</h3>
+            <p className="mb-4 text-[#8b949e]">
+              Submit current <strong>{selectedLang}</strong> code for Problem #{problemId}.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmSubmitOpen(false)}
+                className="rounded bg-[#21262d] px-3 py-1.5"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={executeSubmit}
+                className="rounded bg-[#238636] px-3 py-1.5 font-medium text-white"
+              >
+                Confirm Submit
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmResetOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+          <div className="w-80 rounded-lg border border-[#262b36] bg-[#161922] p-4 text-xs text-[#e6edf3] shadow-xl">
+            <h3 className="mb-2 text-sm font-semibold">Reset Editor?</h3>
+            <p className="mb-4 text-[#8b949e]">
+              Replace current editor contents with your {selectedLang} template? A snapshot will be
+              saved first.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmResetOpen(false)}
+                className="rounded bg-[#21262d] px-3 py-1.5"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleResetToTemplate}
+                className="rounded bg-[#da3633] px-3 py-1.5 font-medium text-white"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <EditorSettingsModal
+        isOpen={settingsOpen}
+        preferences={prefs}
+        availableLanguages={languages.map((l) => l.value)}
+        currentLanguage={selectedLang}
+        onClose={() => setSettingsOpen(false)}
+        onUpdatePreferences={handleUpdatePreferences}
+        onInsertSnippet={(code) => editorRef.current?.insertAtCursor(code)}
+      />
+    </div>
+  );
+}

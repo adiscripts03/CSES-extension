@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "CSES Enhanced",
+  "version": "0.1.0",
+  "description": "Local-first competitive programming workspace, split-screen CodeMirror 6 editor, notes, bookmarks, and analytics for cses.fi.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://cses.fi/*", "https://wandbox.org/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "CSES Enhanced"
+  },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": ["https://cses.fi/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  }
+}

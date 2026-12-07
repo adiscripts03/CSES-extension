@@ -1,0 +1,144 @@
+import { createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import shadowCss from '../../styles/shadow.css?inline';
+import { savePreferences } from '../../shared/preferences';
+import type { Preferences } from '../../shared/types';
+import { WorkspaceApp } from './WorkspaceApp';
+
+export function mountSplitWorkspace(
+  problemId: number,
+  initialPreferences: Preferences,
+): () => void {
+  const wrapper = document.querySelector<HTMLElement>('.content-wrapper');
+  const content = wrapper?.querySelector<HTMLElement>('.content');
+  if (!wrapper || !content) return () => {};
+
+  const skeleton = document.querySelector<HTMLElement>('.skeleton');
+  const sidebar = wrapper?.querySelector<HTMLElement>('.nav.sidebar');
+  const originalBodyClass = document.body.className;
+  const originalSkeletonCss = skeleton?.style.cssText ?? '';
+  const originalWrapperCss = wrapper?.style.cssText ?? '';
+  const originalSidebarDisplay = sidebar?.style.display ?? '';
+
+  document.body.classList.remove('norm-width', 'with-sidebar');
+  if (skeleton) {
+    skeleton.style.cssText =
+      'max-width:none !important;width:100% !important;margin:0 !important;padding:0 12px !important;';
+  }
+  wrapper.style.cssText =
+    'max-width:none !important;width:100% !important;margin:0 !important;padding:0 !important;display:block !important;';
+  if (sidebar) {
+    sidebar.style.display = 'none';
+  }
+
+  const container = document.createElement('div');
+  container.className = 'cses-enh-workspace';
+  container.style.cssText =
+    'display:flex;width:100%;height:calc(100vh - 120px);min-height:560px;gap:0;border:1px solid #262b36;border-radius:6px;overflow:hidden;';
+
+  const leftPane = document.createElement('div');
+  leftPane.className = 'cses-enh-left-pane';
+  let ratio = initialPreferences.workspace.splitRatio;
+  leftPane.style.cssText = `width:${ratio * 100}%;min-width:300px;overflow-y:auto;padding:16px;`;
+
+  const splitter = document.createElement('div');
+  splitter.style.cssText =
+    'width:5px;cursor:col-resize;background:#262b36;flex-shrink:0;';
+
+  const rightPane = document.createElement('div');
+  rightPane.className = 'cses-enh-right-pane';
+  rightPane.style.cssText = 'flex:1;min-width:340px;height:100%;overflow:hidden;';
+
+  // Move live .content node so KaTeX math and native links remain intact
+  leftPane.appendChild(content);
+
+  const shadowHost = document.createElement('div');
+  shadowHost.id = 'cses-enh-editor-host';
+  shadowHost.style.cssText = 'width:100%;height:100%;';
+  rightPane.appendChild(shadowHost);
+
+  const shadowRoot = shadowHost.attachShadow({ mode: 'open' });
+  const styleEl = document.createElement('style');
+  styleEl.textContent = shadowCss;
+  shadowRoot.appendChild(styleEl);
+
+  const mountPoint = document.createElement('div');
+  mountPoint.style.cssText = 'width:100%;height:100%;';
+  shadowRoot.appendChild(mountPoint);
+
+  container.appendChild(leftPane);
+  container.appendChild(splitter);
+  container.appendChild(rightPane);
+  wrapper.insertBefore(container, wrapper.firstChild);
+
+  let isFullscreen = false;
+  let currentPrefs = initialPreferences;
+  let root: Root | null = createRoot(mountPoint);
+
+  const applyRatio = (nextRatio: number) => {
+    ratio = Math.min(0.75, Math.max(0.25, nextRatio));
+    if (!isFullscreen) {
+      leftPane.style.width = `${ratio * 100}%`;
+    }
+  };
+
+  const renderApp = () => {
+    root?.render(
+      createElement(WorkspaceApp, {
+        problemId,
+        initialPreferences: currentPrefs,
+        shadowRoot,
+        isFullscreen,
+        onToggleFullscreen: () => {
+          isFullscreen = !isFullscreen;
+          leftPane.style.display = isFullscreen ? 'none' : 'block';
+          splitter.style.display = isFullscreen ? 'none' : 'block';
+          renderApp();
+        },
+        onSplitRatioChange: applyRatio,
+      }),
+    );
+  };
+
+  renderApp();
+
+  let dragging = false;
+  const onMouseDown = () => {
+    dragging = true;
+    document.body.style.userSelect = 'none';
+  };
+  const onMouseMove = (e: MouseEvent) => {
+    if (!dragging) return;
+    const rect = container.getBoundingClientRect();
+    const next = (e.clientX - rect.left) / rect.width;
+    applyRatio(next);
+  };
+  const onMouseUp = async () => {
+    if (!dragging) return;
+    dragging = false;
+    document.body.style.userSelect = '';
+    currentPrefs = {
+      ...currentPrefs,
+      workspace: { ...currentPrefs.workspace, splitRatio: ratio },
+    };
+    await savePreferences(currentPrefs);
+  };
+
+  splitter.addEventListener('mousedown', onMouseDown);
+  window.addEventListener('mousemove', onMouseMove);
+  window.addEventListener('mouseup', onMouseUp);
+
+  return () => {
+    splitter.removeEventListener('mousedown', onMouseDown);
+    window.removeEventListener('mousemove', onMouseMove);
+    window.removeEventListener('mouseup', onMouseUp);
+    root?.unmount();
+    root = null;
+    wrapper.insertBefore(content, container);
+    container.remove();
+    document.body.className = originalBodyClass;
+    if (skeleton) skeleton.style.cssText = originalSkeletonCss;
+    wrapper.style.cssText = originalWrapperCss;
+    if (sidebar) sidebar.style.display = originalSidebarDisplay;
+  };
+}

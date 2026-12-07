@@ -1,0 +1,19 @@
+# Privacy Policy & Data Handling — CSES Enhanced
+
+## 1. Core Privacy Guarantees
+- **100% Local-First:** All code drafts, personal notes, bookmarks, tags, preferences, and submission analytics are stored exclusively on the user's device (`chrome.storage` and `IndexedDB`).
+- **Zero External Servers:** CSES Enhanced V1 has **no backend server** and makes **zero network requests** to any domain other than `https://cses.fi/` (and only for normal CSES page/form interactions initiated by the user).
+- **Zero Telemetry:** No Google Analytics, Sentry, Mixpanel, or usage tracking is included by default.
+- **Zero Credential Collection:** The extension never reads, stores, or transmits CSES usernames, passwords, or `PHPSESSID` session cookies.
+
+## 2. Data Inventory
+
+| Data Type | Storage Location | Shared Externally? | User Control |
+| :--- | :--- | :--- | :--- |
+| Feature Toggles & Editor Settings | `chrome.storage.sync` (Chrome profile sync) | Only via user's own Chrome Sync if enabled | Reset / Export in Settings |
+| Problem Catalog & Progress Cache | `chrome.storage.local` | Never | Clear Cache in Settings |
+| Code Drafts & Version History | `IndexedDB` | Never (except when user clicks Submit to `cses.fi`) | Delete per problem / Clear all |
+| Personal Notes & Bookmarks | `IndexedDB` / `chrome.storage.local` | Never | Export JSON / Delete |
+
+## 3. Data Export & Deletion
+Users can export all local data as a single JSON file or permanently wipe all extension storage at any time from the Settings page (`options.html`). Uninstalling the extension removes `chrome.storage.local` and extension `IndexedDB` data automatically.
