@@ -85,6 +85,9 @@ export function WorkspaceApp({
 
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('run');
+  const [drawerHeight, setDrawerHeight] = useState<number>(280);
+  const rightPaneContainerRef = useRef<HTMLDivElement | null>(null);
+  const draggingDrawerRef = useRef<boolean>(false);
   const [running, setRunning] = useState<boolean>(false);
   const [testCases, setTestCases] = useState<TestCaseItem[]>(() => {
     const samples = extractAllSampleTests();
@@ -146,6 +149,27 @@ export function WorkspaceApp({
     document.addEventListener('theme-changed', onTheme);
     return () => document.removeEventListener('theme-changed', onTheme);
   }, []);
+
+  useEffect(() => {
+    const onMouseMove = (e: MouseEvent) => {
+      if (!draggingDrawerRef.current || !rightPaneContainerRef.current) return;
+      const rect = rightPaneContainerRef.current.getBoundingClientRect();
+      const statusBarH = prefs.workspace.showStatusBar ? 28 : 0;
+      const nextH = rect.bottom - statusBarH - e.clientY;
+      setDrawerHeight(Math.max(120, Math.min(rect.height - 140, nextH)));
+    };
+    const onMouseUp = () => {
+      if (!draggingDrawerRef.current) return;
+      draggingDrawerRef.current = false;
+      document.body.style.userSelect = '';
+    };
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [prefs.workspace.showStatusBar]);
 
   useEffect(() => {
     let cancelled = false;
@@ -377,7 +401,7 @@ export function WorkspaceApp({
       };
 
   return (
-    <div className={`flex h-full w-full flex-col overflow-hidden ${ui.root}`}>
+    <div ref={rightPaneContainerRef} className={`flex h-full w-full flex-col overflow-hidden ${ui.root}`}>
       {prefs.workspace.showToolbar && (
         <div className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs ${ui.bar}`}>
           <div className="flex items-center gap-1.5">
@@ -552,8 +576,23 @@ export function WorkspaceApp({
       </div>
 
       {drawerOpen && (
-        <div className={`border-t text-xs ${ui.bar}`}>
-          <div className={`flex items-center justify-between border-b px-3 py-1.5 ${effectiveDark ? 'border-[#262b36]' : 'border-[#d0d7de]'}`}>
+        <div
+          className={`flex shrink-0 flex-col border-t text-xs ${ui.bar}`}
+          style={{ height: `${drawerHeight}px` }}
+        >
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            title="Drag up or down to resize"
+            onMouseDown={() => {
+              draggingDrawerRef.current = true;
+              document.body.style.userSelect = 'none';
+            }}
+            className={`h-1.5 w-full shrink-0 cursor-row-resize transition ${
+              effectiveDark ? 'hover:bg-[#30363d]' : 'hover:bg-[#d0d7de]'
+            }`}
+          />
+          <div className={`flex shrink-0 items-center justify-between border-b px-3 py-1.5 ${effectiveDark ? 'border-[#262b36]' : 'border-[#d0d7de]'}`}>
             <div className="flex gap-2">
               {(['run', 'verdict', 'notes', 'drafts'] as const).map((t) => (
                 <button
@@ -577,7 +616,7 @@ export function WorkspaceApp({
             </button>
           </div>
 
-          <div className="max-h-80 overflow-y-auto p-3.5">
+          <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
             {drawerTab === 'run' && (() => {
               const safeIdx = Math.min(activeCaseIdx, testCases.length - 1);
               const activeCase = testCases[safeIdx] ?? testCases[0];
@@ -720,6 +759,22 @@ export function WorkspaceApp({
                       </div>
 
                       <div>
+                        <div className={`mb-1 text-[11px] font-medium ${ui.muted}`}>Expected</div>
+                        <textarea
+                          rows={2}
+                          value={activeCase.expected}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setTestCases((prev) =>
+                              prev.map((c, i) => (i === safeIdx ? { ...c, expected: val } : c)),
+                            );
+                          }}
+                          placeholder="(Optional) Expected stdout..."
+                          className={`w-full resize-none rounded-md border p-2 font-mono text-[12px] leading-relaxed outline-none ${ui.input}`}
+                        />
+                      </div>
+
+                      <div>
                         <div className={`mb-1 text-[11px] font-medium ${ui.muted}`}>Output</div>
                         <pre
                           className={`m-0 max-h-28 min-h-[42px] overflow-auto rounded-md border p-2 font-mono text-[12px] leading-relaxed ${ui.input} ${
@@ -735,22 +790,6 @@ export function WorkspaceApp({
                                 res.stderr ||
                                 (res.stdout !== '' ? res.stdout : '(empty output)')}
                         </pre>
-                      </div>
-
-                      <div>
-                        <div className={`mb-1 text-[11px] font-medium ${ui.muted}`}>Expected</div>
-                        <textarea
-                          rows={2}
-                          value={activeCase.expected}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setTestCases((prev) =>
-                              prev.map((c, i) => (i === safeIdx ? { ...c, expected: val } : c)),
-                            );
-                          }}
-                          placeholder="(Optional) Expected stdout..."
-                          className={`w-full resize-none rounded-md border p-2 font-mono text-[12px] leading-relaxed outline-none ${ui.input}`}
-                        />
                       </div>
                     </div>
                   )}
