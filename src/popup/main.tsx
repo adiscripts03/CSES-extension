@@ -3,12 +3,13 @@ import { createRoot } from 'react-dom/client';
 import '../styles/extension.css';
 import { savePreferences } from '../shared/preferences';
 import { loadAuthState } from '../shared/storage';
+import { ThemeSceneLayer } from '../shared/ThemeSceneLayer';
 import { THEME_PRESETS } from '../shared/themes';
 import { useExtensionTheme } from '../shared/useExtensionTheme';
 import type { AuthState, FeatureToggles, Preferences, ThemeId } from '../shared/types';
 
 function PopupApp() {
-  const { prefs, setPrefs } = useExtensionTheme();
+  const { prefs, setPrefs, theme, customWallpaper } = useExtensionTheme();
   const [auth, setAuth] = useState<AuthState>({
     isAuthenticated: false,
     username: null,
@@ -46,7 +47,13 @@ function PopupApp() {
   };
 
   return (
-    <div className="w-[360px] min-w-[360px] p-4 text-xs text-[var(--cses-text-primary)]" style={{ width: 360, minWidth: 360 }}>
+    <div className="relative w-[360px] min-w-[360px] overflow-hidden p-4 text-xs text-[var(--cses-text-primary)]" style={{ width: 360, minWidth: 360 }}>
+      <ThemeSceneLayer
+        scene={theme.scene}
+        animations={prefs.editor.themeAnimations}
+        customWallpaper={customWallpaper}
+      />
+      <div className="relative z-10">
       <div className="mb-3 flex items-center justify-between border-b border-[var(--cses-border)] pb-3">
         <div>
           <h1 className="text-sm font-semibold text-[var(--cses-text-heading)]">CSES Enhanced</h1>
@@ -124,6 +131,7 @@ function PopupApp() {
       >
         All Settings & Backup
       </button>
+      </div>
     </div>
   );
 }

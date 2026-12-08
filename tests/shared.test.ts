@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { computeAnalytics, computeStreaks } from '../src/shared/analytics';
 import { DEFAULT_PREFERENCES, sanitizePreferences } from '../src/shared/preferences';
 import { resolveTemplateCursor } from '../src/shared/templateUtils';
+import { buildSceneBackdropHtml } from '../src/shared/themeScenes';
 import {
   ALL_THEME_IDS,
   THEME_PRESETS,
   getThemeCssVarEntries,
+  hasVisualBackdrop,
   isValidThemeId,
   resolveTheme,
 } from '../src/shared/themes';
@@ -75,19 +77,28 @@ describe('Shared utilities', () => {
 
   it('validates and resolves Theme Studio presets cleanly', () => {
     expect(ALL_THEME_IDS).toContain('sync');
-    expect(THEME_PRESETS.length).toBeGreaterThanOrEqual(12);
+    expect(THEME_PRESETS.length).toBeGreaterThanOrEqual(15);
     expect(isValidThemeId('dracula')).toBe(true);
-    expect(isValidThemeId('sakura-night')).toBe(true);
+    expect(isValidThemeId('web-crawler')).toBe(true);
+    expect(isValidThemeId('anime-cyber')).toBe(true);
     expect(isValidThemeId('nonexistent')).toBe(false);
 
-    const prefs = sanitizePreferences({ editor: { theme: 'tokyo-night' } });
+    const prefs = sanitizePreferences({
+      editor: { theme: 'tokyo-night', panelOpacity: 0.2, themeAnimations: false },
+    });
     expect(prefs.editor.theme).toBe('tokyo-night');
+    expect(prefs.editor.panelOpacity).toBe(0.55);
+    expect(prefs.editor.themeAnimations).toBe(false);
 
     expect(resolveTheme('sync', true).id).toBe('dark');
     expect(resolveTheme('sync', false).id).toBe('light');
     expect(resolveTheme('vintage-paper', true).isDark).toBe(false);
 
-    const vars = getThemeCssVarEntries(resolveTheme('grid', true));
-    expect(vars.some(([k]) => k === '--cses-bg-page')).toBe(true);
+    const crawler = resolveTheme('web-crawler', true);
+    expect(hasVisualBackdrop(crawler)).toBe(true);
+    expect(buildSceneBackdropHtml(crawler.scene, true)).toContain('svg');
+
+    const vars = getThemeCssVarEntries(resolveTheme('grid', true), 0.85, true);
+    expect(vars.some(([k]) => k === '--cses-bg-surface-glass')).toBe(true);
   });
 });

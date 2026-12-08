@@ -24,6 +24,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   editor: {
     defaultLanguage: 'C++20',
     theme: 'sync',
+    panelOpacity: 0.86,
+    themeAnimations: true,
     fontFamily: 'JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace',
     fontSizePx: 14,
     lineHeight: 1.5,
@@ -77,6 +79,8 @@ export function sanitizePreferences(raw: unknown): Preferences {
           ? rawEditor.defaultLanguage
           : DEFAULT_PREFERENCES.editor.defaultLanguage,
       theme: isValidThemeId(rawEditor.theme) ? rawEditor.theme : DEFAULT_PREFERENCES.editor.theme,
+      panelOpacity: clamp(rawEditor.panelOpacity ?? 0.86, 0.55, 1.0, 0.86),
+      themeAnimations: rawEditor.themeAnimations ?? DEFAULT_PREFERENCES.editor.themeAnimations,
       fontFamily:
         typeof rawEditor.fontFamily === 'string' && rawEditor.fontFamily.trim()
           ? rawEditor.fontFamily

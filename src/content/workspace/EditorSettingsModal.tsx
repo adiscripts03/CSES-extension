@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Check, Palette, RotateCcw, X } from 'lucide-react';
+import { useEffect, useState, type ChangeEvent } from 'react';
+import { Check, ImagePlus, Palette, RotateCcw, Sparkles, Trash2, X } from 'lucide-react';
 import {
   deleteTemplate,
   getTemplate,
   saveTemplate,
 } from '../../shared/idb';
+import { saveCustomWallpaper } from '../../shared/storage';
 import { BUILTIN_DEFAULT_TEMPLATES } from '../../shared/templateUtils';
+import { getSceneSvgHtml } from '../../shared/themeScenes';
 import { THEME_PRESETS, type ThemeCategory, type ThemeDefinition } from '../../shared/themes';
 import type { Preferences, ThemeId } from '../../shared/types';
 
@@ -19,19 +21,47 @@ type SettingsTab =
 interface EditorSettingsModalProps {
   isOpen: boolean;
   preferences: Preferences;
+  customWallpaper: string | null;
   availableLanguages: string[];
   currentLanguage: string;
   onClose: () => void;
   onUpdatePreferences: (next: Preferences) => void;
+  onWallpaperChange: (wallpaper: string | null) => void;
+}
+
+async function resizeWallpaper(file: File): Promise<string> {
+  const rawUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Invalid image'));
+    el.src = rawUrl;
+  });
+  const maxDim = 1440;
+  const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(img.width * scale));
+  canvas.height = Math.max(1, Math.round(img.height * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return rawUrl;
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.82);
 }
 
 export function EditorSettingsModal({
   isOpen,
   preferences,
+  customWallpaper,
   availableLanguages,
   currentLanguage,
   onClose,
   onUpdatePreferences,
+  onWallpaperChange,
 }: EditorSettingsModalProps) {
   const [tab, setTab] = useState<SettingsTab>('appearance');
 
@@ -89,14 +119,33 @@ export function EditorSettingsModal({
     { id: 'templates', label: 'Default Code Template' },
   ];
 
+  const handleWallpaperUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await resizeWallpaper(file);
+      await saveCustomWallpaper(dataUrl);
+      onWallpaperChange(dataUrl);
+    } catch {
+      // ignore invalid image files
+    }
+    e.target.value = '';
+  };
+
+  const handleClearWallpaper = async () => {
+    await saveCustomWallpaper(null);
+    onWallpaperChange(null);
+  };
+
   const themeGroups: Array<{ category: ThemeCategory; title: string }> = [
-    { category: 'default', title: 'Default' },
+    { category: 'world', title: 'Anime & Dynamic Worlds' },
     { category: 'dev', title: 'Developer Themes' },
-    { category: 'world', title: 'Theme Studio Worlds' },
+    { category: 'default', title: 'Default' },
   ];
 
   const renderThemeCard = (theme: ThemeDefinition) => {
     const active = preferences.editor.theme === theme.id;
+    const previewScene = theme.scene !== 'none' ? getSceneSvgHtml(theme.scene) : '';
     return (
       <button
         key={theme.id}
@@ -109,7 +158,12 @@ export function EditorSettingsModal({
         }`}
       >
         <div className="mb-1.5 flex items-center justify-between gap-1">
-          <span className="truncate font-semibold text-[var(--cses-text-heading)]">{theme.name}</span>
+          <div className="flex min-w-0 items-center gap-1.5">
+            {theme.scene !== 'none' && (
+              <Sparkles className="h-3 w-3 shrink-0" style={{ color: theme.colors.accent }} />
+            )}
+            <span className="truncate font-semibold text-[var(--cses-text-heading)]">{theme.name}</span>
+          </div>
           {active && (
             <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--cses-accent)] text-[var(--cses-accent-text)]">
               <Check className="h-2.5 w-2.5" />
@@ -118,23 +172,32 @@ export function EditorSettingsModal({
         </div>
 
         <div
-          className="mb-2 rounded border px-2 py-1.5 font-mono text-[10px] leading-snug"
+          className="relative mb-2 overflow-hidden rounded border px-2 py-1.5 font-mono text-[10px] leading-snug"
           style={{
-            backgroundColor: theme.syntax.bg,
+            background: theme.pageBgCss ?? theme.syntax.bg,
             borderColor: theme.colors.border,
             color: theme.colors.textPrimary,
           }}
         >
-          <div>
-            <span style={{ color: theme.syntax.type }}>int</span>{' '}
-            <span style={{ color: theme.syntax.function }}>solve</span>
-            <span style={{ color: theme.syntax.operator }}>()</span>{' '}
-            <span style={{ color: theme.syntax.operator }}>{'{'}</span>
-          </div>
-          <div className="pl-2">
-            <span style={{ color: theme.syntax.keyword }}>return</span>{' '}
-            <span style={{ color: theme.syntax.number }}>42</span>
-            <span style={{ color: theme.syntax.operator }}>;</span>
+          {previewScene && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-60"
+              dangerouslySetInnerHTML={{ __html: previewScene }}
+            />
+          )}
+          <div className="relative z-10">
+            <div>
+              <span style={{ color: theme.syntax.type }}>int</span>{' '}
+              <span style={{ color: theme.syntax.function }}>solve</span>
+              <span style={{ color: theme.syntax.operator }}>()</span>{' '}
+              <span style={{ color: theme.syntax.operator }}>{'{'}</span>
+            </div>
+            <div className="pl-2">
+              <span style={{ color: theme.syntax.keyword }}>return</span>{' '}
+              <span style={{ color: theme.syntax.number }}>42</span>
+              <span style={{ color: theme.syntax.operator }}>;</span>
+            </div>
           </div>
         </div>
 
@@ -228,6 +291,64 @@ export function EditorSettingsModal({
                     </div>
                   </div>
                 ))}
+
+                <div className="space-y-3 rounded-lg border border-[var(--cses-border)] bg-[var(--cses-bg-page)] p-3">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cses-text-muted)]">
+                    Backdrop & Glass Effects
+                  </div>
+                  <div>
+                    <div className="mb-1 flex items-center justify-between text-[var(--cses-text-muted)]">
+                      <span>Panel Glass Opacity</span>
+                      <span className="font-mono">{Math.round(preferences.editor.panelOpacity * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={55}
+                      max={100}
+                      value={Math.round(preferences.editor.panelOpacity * 100)}
+                      onChange={(e) => updateEditor({ panelOpacity: Number(e.target.value) / 100 })}
+                      className="w-full"
+                    />
+                  </div>
+                  <label className="flex items-center justify-between">
+                    <span className="text-[var(--cses-text-primary)]">Animated world particles & overlays</span>
+                    <input
+                      type="checkbox"
+                      checked={preferences.editor.themeAnimations}
+                      onChange={(e) => updateEditor({ themeAnimations: e.target.checked })}
+                    />
+                  </label>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--cses-border)] pt-2.5">
+                    <div>
+                      <div className="font-medium text-[var(--cses-text-heading)]">Custom Wallpaper</div>
+                      <div className="text-[10px] text-[var(--cses-text-muted)]">
+                        {customWallpaper ? 'Custom image active behind workspace' : 'Upload any anime/scenic image'}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-[var(--cses-bg-muted)] px-2.5 py-1.5 text-[11px] font-medium hover:bg-[var(--cses-bg-hover)]">
+                        <ImagePlus className="h-3.5 w-3.5" />
+                        Upload Image
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleWallpaperUpload}
+                          className="hidden"
+                        />
+                      </label>
+                      {customWallpaper && (
+                        <button
+                          type="button"
+                          onClick={handleClearWallpaper}
+                          className="inline-flex items-center gap-1 rounded bg-[var(--cses-danger-bg)] px-2 py-1.5 text-[11px] text-[var(--cses-danger)] hover:opacity-90"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
 
                 <div className="grid grid-cols-2 gap-3 border-t border-[var(--cses-border)] pt-4">
                   <div>

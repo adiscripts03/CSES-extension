@@ -24,7 +24,10 @@ export type ThemeId =
   | 'catppuccin-mocha'
   | 'nord'
   | 'gruvbox-dark'
+  | 'web-crawler'
   | 'sakura-night'
+  | 'anime-train'
+  | 'anime-cyber'
   | 'vintage-paper'
   | 'pixel-arcade'
   | 'classic-midnight'
@@ -33,6 +36,8 @@ export type ThemeId =
 export interface EditorSettings {
   defaultLanguage: string;
   theme: ThemeId;
+  panelOpacity: number;
+  themeAnimations: boolean;
   fontFamily: string;
   fontSizePx: number;
   lineHeight: number;

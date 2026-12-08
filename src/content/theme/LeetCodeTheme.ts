@@ -1,26 +1,36 @@
 import { PREFERENCES_STORAGE_KEY, sanitizePreferences } from '../../shared/preferences';
+import { CUSTOM_WALLPAPER_KEY, loadCustomWallpaper } from '../../shared/storage';
+import { buildSceneBackdropHtml } from '../../shared/themeScenes';
 import {
   buildCssVarsDeclaration,
   getCsesDarkState,
+  hasVisualBackdrop,
   resolveTheme,
   type ThemeDefinition,
 } from '../../shared/themes';
-import type { ThemeId } from '../../shared/types';
+import type { EditorSettings } from '../../shared/types';
 
 const THEME_STYLE_ID = 'cses-enh-leetcode-css';
+const BG_LAYER_ID = 'cses-enh-bg-layer';
 
-function buildThemeCss(theme: ThemeDefinition): string {
+function buildThemeCss(
+  theme: ThemeDefinition,
+  panelOpacity: number,
+  customWallpaper: string | null,
+): string {
   const c = theme.colors;
+  const backdrop = hasVisualBackdrop(theme, customWallpaper);
   const pageBg = theme.pageBgCss ?? c.bgPage;
   const bgSize =
     theme.id === 'grid' || theme.id === 'pixel-arcade'
       ? 'background-size: 24px 24px, 24px 24px, auto !important;'
       : '';
-  const glass = theme.surfaceBlur ? 'backdrop-filter: blur(12px) !important;' : '';
+  const surfaceBg = backdrop ? `rgba(${theme.rgbSurface}, ${panelOpacity})` : c.bgSurface;
+  const glass = backdrop ? 'backdrop-filter: blur(10px) !important;' : '';
 
   return `
   :root {
-    ${buildCssVarsDeclaration(theme)}
+    ${buildCssVarsDeclaration(theme, panelOpacity, customWallpaper)}
   }
 
   html, body {
@@ -30,8 +40,13 @@ function buildThemeCss(theme: ThemeDefinition): string {
     font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
   }
 
+  .header, .skeleton, .content-wrapper {
+    position: relative !important;
+    z-index: 1 !important;
+  }
+
   .header {
-    background: ${c.bgSurface} !important;
+    background: ${surfaceBg} !important;
     ${glass}
     border-bottom: 1px solid ${c.border} !important;
     box-shadow: none !important;
@@ -84,7 +99,7 @@ function buildThemeCss(theme: ThemeDefinition): string {
     border-bottom: 1px solid ${c.border} !important;
   }
   ul.task-list {
-    background: ${c.bgSurface} !important;
+    background: ${surfaceBg} !important;
     ${glass}
     border: 1px solid ${c.border} !important;
     border-radius: 8px !important;
@@ -121,10 +136,10 @@ function buildThemeCss(theme: ThemeDefinition): string {
   .cses-enh-workspace {
     border: 1px solid ${c.border} !important;
     border-radius: 10px !important;
-    background: ${c.bgPage} !important;
+    background: ${backdrop ? 'transparent' : c.bgPage} !important;
   }
   .cses-enh-left-pane {
-    background: ${c.bgSurface} !important;
+    background: ${surfaceBg} !important;
     ${glass}
     color: ${c.textPrimary} !important;
   }
@@ -170,7 +185,7 @@ function buildThemeCss(theme: ThemeDefinition): string {
     font-size: 13px !important;
   }
   .md pre {
-    background: ${c.bgPage} !important;
+    background: ${backdrop ? `rgba(${theme.rgbPage}, ${Math.min(1, panelOpacity + 0.05)})` : c.bgPage} !important;
     border: 1px solid ${c.border} !important;
     border-radius: 8px !important;
     padding: 12px 14px !important;
@@ -197,7 +212,8 @@ function buildThemeCss(theme: ThemeDefinition): string {
 
   table {
     border-collapse: collapse !important;
-    background: ${c.bgSurface} !important;
+    background: ${surfaceBg} !important;
+    ${glass}
     border: 1px solid ${c.border} !important;
     border-radius: 8px !important;
     overflow: hidden !important;
@@ -213,8 +229,11 @@ function buildThemeCss(theme: ThemeDefinition): string {
 `;
 }
 
-export function injectLeetCodeTheme(initialThemeId: ThemeId = 'sync'): () => void {
-  let activeThemeId = initialThemeId;
+export function injectLeetCodeTheme(initialEditor: EditorSettings): () => void {
+  let activeThemeId = initialEditor.theme;
+  let panelOpacity = initialEditor.panelOpacity;
+  let animations = initialEditor.themeAnimations;
+  let customWallpaper: string | null = null;
 
   const apply = () => {
     let style = document.getElementById(THEME_STYLE_ID) as HTMLStyleElement | null;
@@ -224,10 +243,32 @@ export function injectLeetCodeTheme(initialThemeId: ThemeId = 'sync'): () => voi
       document.head.appendChild(style);
     }
     const theme = resolveTheme(activeThemeId, getCsesDarkState());
-    style.textContent = buildThemeCss(theme);
+    style.textContent = buildThemeCss(theme, panelOpacity, customWallpaper);
+
+    let bgLayer = document.getElementById(BG_LAYER_ID);
+    const sceneHtml = buildSceneBackdropHtml(theme.scene, animations, customWallpaper);
+    if (sceneHtml) {
+      if (!bgLayer) {
+        bgLayer = document.createElement('div');
+        bgLayer.id = BG_LAYER_ID;
+        bgLayer.style.cssText =
+          'position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;';
+        document.body.prepend(bgLayer);
+      }
+      bgLayer.innerHTML = sceneHtml;
+    } else if (bgLayer) {
+      bgLayer.remove();
+    }
   };
 
   apply();
+  loadCustomWallpaper().then((wp) => {
+    if (wp !== customWallpaper) {
+      customWallpaper = wp;
+      apply();
+    }
+  });
+
   document.addEventListener('theme-changed', apply);
 
   const onStorageChange = (
@@ -236,10 +277,15 @@ export function injectLeetCodeTheme(initialThemeId: ThemeId = 'sync'): () => voi
   ) => {
     if (area === 'sync' && changes[PREFERENCES_STORAGE_KEY]) {
       const next = sanitizePreferences(changes[PREFERENCES_STORAGE_KEY].newValue);
-      if (next.editor.theme !== activeThemeId) {
-        activeThemeId = next.editor.theme;
-        apply();
-      }
+      activeThemeId = next.editor.theme;
+      panelOpacity = next.editor.panelOpacity;
+      animations = next.editor.themeAnimations;
+      apply();
+    }
+    if (area === 'local' && changes[CUSTOM_WALLPAPER_KEY]) {
+      const val = changes[CUSTOM_WALLPAPER_KEY].newValue;
+      customWallpaper = typeof val === 'string' && val.length > 0 ? val : null;
+      apply();
     }
   };
   chrome.storage?.onChanged?.addListener(onStorageChange);
@@ -248,5 +294,6 @@ export function injectLeetCodeTheme(initialThemeId: ThemeId = 'sync'): () => voi
     document.removeEventListener('theme-changed', apply);
     chrome.storage?.onChanged?.removeListener(onStorageChange);
     document.getElementById(THEME_STYLE_ID)?.remove();
+    document.getElementById(BG_LAYER_ID)?.remove();
   };
 }

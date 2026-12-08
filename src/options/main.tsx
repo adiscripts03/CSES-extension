@@ -15,7 +15,8 @@ import {
 } from '../shared/idb';
 import { savePreferences } from '../shared/preferences';
 import { loadBookmarksMap, saveBookmark } from '../shared/storage';
-import { THEME_PRESETS } from '../shared/themes';
+import { ThemeSceneLayer } from '../shared/ThemeSceneLayer';
+import { THEME_PRESETS, hasVisualBackdrop } from '../shared/themes';
 import { useExtensionTheme } from '../shared/useExtensionTheme';
 import type { FeatureToggles, Preferences, ThemeId } from '../shared/types';
 
@@ -37,8 +38,12 @@ const FEATURE_LABELS: Array<{ key: keyof FeatureToggles; label: string; desc: st
 ];
 
 function OptionsApp() {
-  const { prefs, setPrefs } = useExtensionTheme();
+  const { prefs, setPrefs, theme, customWallpaper } = useExtensionTheme();
   const [status, setStatus] = useState('');
+  const backdropActive = hasVisualBackdrop(theme, customWallpaper);
+  const cardCls = backdropActive
+    ? 'border-[var(--cses-border)] bg-[var(--cses-bg-surface-glass)] backdrop-blur-md'
+    : 'border-[var(--cses-border)] bg-[var(--cses-bg-surface)]';
 
   const selectTheme = async (theme: ThemeId) => {
     const next: Preferences = {
@@ -130,7 +135,14 @@ function OptionsApp() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl p-8 text-sm text-[var(--cses-text-primary)]">
+    <div className="relative min-h-screen">
+      <ThemeSceneLayer
+        scene={theme.scene}
+        animations={prefs.editor.themeAnimations}
+        customWallpaper={customWallpaper}
+        className="!fixed"
+      />
+    <div className="relative z-10 mx-auto max-w-3xl p-8 text-sm text-[var(--cses-text-primary)]">
       <div className="mb-6 flex items-center justify-between border-b border-[var(--cses-border)] pb-4">
         <div>
           <h1 className="text-xl font-semibold text-[var(--cses-text-heading)]">CSES Enhanced — Settings</h1>
@@ -141,7 +153,7 @@ function OptionsApp() {
         {status && <span className="text-xs text-[var(--cses-success)]">{status}</span>}
       </div>
 
-      <section className="mb-8 rounded-lg border border-[var(--cses-border)] bg-[var(--cses-bg-surface)] p-4">
+      <section className={`mb-8 rounded-lg border p-4 ${cardCls}`}>
         <div className="mb-3 flex items-center justify-between">
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--cses-text-muted)]">
@@ -196,7 +208,7 @@ function OptionsApp() {
         {FEATURE_LABELS.map(({ key, label, desc }) => (
           <label
             key={key}
-            className="flex cursor-pointer items-center justify-between rounded-lg border border-[var(--cses-border)] bg-[var(--cses-bg-surface)] px-4 py-3"
+            className={`flex cursor-pointer items-center justify-between rounded-lg border px-4 py-3 ${cardCls}`}
           >
             <div>
               <div className="font-medium text-[var(--cses-text-heading)]">{label}</div>
@@ -211,7 +223,7 @@ function OptionsApp() {
         ))}
       </section>
 
-      <section className="rounded-lg border border-[var(--cses-border)] bg-[var(--cses-bg-surface)] p-4">
+      <section className={`rounded-lg border p-4 ${cardCls}`}>
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-[var(--cses-text-muted)]">
           Data Backup & Reset
         </h2>
@@ -236,6 +248,7 @@ function OptionsApp() {
           </button>
         </div>
       </section>
+    </div>
     </div>
   );
 }

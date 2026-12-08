@@ -14,6 +14,8 @@ import '../styles/extension.css';
 import { computeAnalytics, type AnalyticsSummary } from '../shared/analytics';
 import { getAllNotes, getAllSubmissions } from '../shared/idb';
 import { loadAuthState, loadBookmarksMap, loadCatalog, loadProfileStats, loadProgressMap } from '../shared/storage';
+import { ThemeSceneLayer } from '../shared/ThemeSceneLayer';
+import { hasVisualBackdrop } from '../shared/themes';
 import { useExtensionTheme } from '../shared/useExtensionTheme';
 import type { AuthState, BookmarkRecord, CsesProfileStats, ProblemCatalog, ProblemNote } from '../shared/types';
 
@@ -56,7 +58,11 @@ function ProgressRing({ solved, total }: { solved: number; total: number }) {
 }
 
 function DashboardApp() {
-  useExtensionTheme();
+  const { prefs, theme, customWallpaper } = useExtensionTheme();
+  const backdropActive = hasVisualBackdrop(theme, customWallpaper);
+  const cardBg = backdropActive
+    ? 'bg-[var(--cses-bg-surface-glass)] backdrop-blur-md'
+    : 'bg-[var(--cses-bg-surface)]';
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
   const [catalog, setCatalog] = useState<ProblemCatalog | null>(null);
   const [profileStats, setProfileStats] = useState<CsesProfileStats | null>(null);
@@ -106,8 +112,15 @@ function DashboardApp() {
   const problemLookup = new Map((catalog?.problems ?? []).map((p) => [p.id, p]));
 
   return (
+    <div className="relative min-h-screen">
+      <ThemeSceneLayer
+        scene={theme.scene}
+        animations={prefs.editor.themeAnimations}
+        customWallpaper={customWallpaper}
+        className="!fixed"
+      />
     <div
-      className={`mx-auto max-w-6xl px-6 py-8 text-sm text-[var(--cses-text-primary)] transition-all duration-500 ${
+      className={`relative z-10 mx-auto max-w-6xl px-6 py-8 text-sm text-[var(--cses-text-primary)] transition-all duration-500 ${
         mounted ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
       }`}
     >
@@ -163,7 +176,7 @@ function DashboardApp() {
 
       {/* Top Hero Row */}
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-5">
-        <div className="flex items-center gap-4 rounded-xl border border-[var(--cses-border)] bg-[var(--cses-bg-surface)] p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[var(--cses-border-subtle)] md:col-span-2">
+        <div className={`flex items-center gap-4 rounded-xl border border-[var(--cses-border)] p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[var(--cses-border-subtle)] md:col-span-2 ${cardBg}`}>
           <ProgressRing
             solved={auth.isAuthenticated ? summary.solvedCount : 0}
             total={summary.totalProblems}
@@ -185,7 +198,7 @@ function DashboardApp() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--cses-border)] bg-[var(--cses-bg-surface)] p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[var(--cses-border-subtle)]">
+        <div className={`rounded-xl border border-[var(--cses-border)] p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[var(--cses-border-subtle)] ${cardBg}`}>
           <div className="flex items-center justify-between text-xs text-[var(--cses-text-muted)]">
             <span>Attempted</span>
             <Target className="h-4 w-4 text-[var(--cses-warning)]" />
@@ -196,7 +209,7 @@ function DashboardApp() {
           <div className="mt-1 text-[11px] text-[var(--cses-text-muted)]">Unsolved with attempts</div>
         </div>
 
-        <div className="rounded-xl border border-[var(--cses-border)] bg-[var(--cses-bg-surface)] p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[var(--cses-border-subtle)]">
+        <div className={`rounded-xl border border-[var(--cses-border)] p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[var(--cses-border-subtle)] ${cardBg}`}>
           <div className="flex items-center justify-between text-xs text-[var(--cses-text-muted)]">
             <span>CSES Submissions</span>
             <Send className="h-4 w-4 text-[var(--cses-link-hover)]" />
@@ -209,7 +222,7 @@ function DashboardApp() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--cses-border)] bg-[var(--cses-bg-surface)] p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[var(--cses-border-subtle)]">
+        <div className={`rounded-xl border border-[var(--cses-border)] p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[var(--cses-border-subtle)] ${cardBg}`}>
           <div className="flex items-center justify-between text-xs text-[var(--cses-text-muted)]">
             <span>Observed Streak</span>
             <Flame className="h-4 w-4 text-[var(--cses-danger)]" />
@@ -223,7 +236,7 @@ function DashboardApp() {
 
       {/* Language Breakdown */}
       {profileStats && profileStats.languages.length > 0 && (
-        <section className="mb-6 rounded-xl border border-[var(--cses-border)] bg-[var(--cses-bg-surface)] p-5">
+        <section className={`mb-6 rounded-xl border border-[var(--cses-border)] p-5 ${cardBg}`}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--cses-text-muted)]">
               <Code2 className="h-4 w-4 text-[var(--cses-link-hover)]" />
@@ -252,7 +265,7 @@ function DashboardApp() {
       )}
 
       {/* Topic-Wise Completion 2-Column Grid */}
-      <section className="mb-6 rounded-xl border border-[var(--cses-border)] bg-[var(--cses-bg-surface)] p-5">
+      <section className={`mb-6 rounded-xl border border-[var(--cses-border)] p-5 ${cardBg}`}>
         <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-[var(--cses-text-muted)]">
           Topic-Wise Completion
         </h2>
@@ -286,7 +299,7 @@ function DashboardApp() {
       </section>
 
       {/* Bookmarked Problems */}
-      <section className="rounded-xl border border-[var(--cses-border)] bg-[var(--cses-bg-surface)] p-5">
+      <section className={`rounded-xl border border-[var(--cses-border)] p-5 ${cardBg}`}>
         <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--cses-text-muted)]">
           <Bookmark className="h-4 w-4 text-[var(--cses-warning)]" />
           Bookmarked Problems ({bookmarkedList.length})
@@ -322,6 +335,7 @@ function DashboardApp() {
           )}
         </div>
       </section>
+    </div>
     </div>
   );
 }

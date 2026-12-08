@@ -29,6 +29,7 @@ interface CodeMirrorPaneProps {
   initialCursorOffset?: number;
   language: string;
   theme: ThemeDefinition;
+  hasBackdrop: boolean;
   editorSettings: EditorSettings;
   shortcuts: ShortcutSettings;
   shadowRoot: ShadowRoot;
@@ -39,15 +40,30 @@ interface CodeMirrorPaneProps {
   onOpenSettings: () => void;
 }
 
-function buildCodeMirrorTheme(theme: ThemeDefinition): Extension {
+function buildCodeMirrorTheme(theme: ThemeDefinition, hasBackdrop: boolean): Extension {
+  const glassOverlay = hasBackdrop
+    ? EditorView.theme(
+        {
+          '&': { backgroundColor: 'transparent !important' },
+          '.cm-gutters': {
+            backgroundColor: theme.isDark
+              ? 'rgba(0, 0, 0, 0.22) !important'
+              : 'rgba(255, 255, 255, 0.25) !important',
+            borderRight: `1px solid ${theme.colors.border}`,
+          },
+        },
+        { dark: theme.isDark },
+      )
+    : [];
+
   if (theme.id === 'dark') {
-    return oneDark;
+    return [oneDark, glassOverlay];
   }
   const s = theme.syntax;
   const editorTheme = EditorView.theme(
     {
       '&': {
-        backgroundColor: s.bg,
+        backgroundColor: hasBackdrop ? 'transparent' : s.bg,
         color: theme.colors.textPrimary,
       },
       '.cm-content': {
@@ -61,7 +77,11 @@ function buildCodeMirrorTheme(theme: ThemeDefinition): Extension {
           backgroundColor: s.selection,
         },
       '.cm-gutters': {
-        backgroundColor: s.gutterBg,
+        backgroundColor: hasBackdrop
+          ? theme.isDark
+            ? 'rgba(0, 0, 0, 0.22)'
+            : 'rgba(255, 255, 255, 0.25)'
+          : s.gutterBg,
         color: s.gutterText,
         borderRight: `1px solid ${theme.colors.border}`,
       },
@@ -97,7 +117,7 @@ function buildCodeMirrorTheme(theme: ThemeDefinition): Extension {
     { tag: [tags.variableName, tags.propertyName, tags.attributeName], color: s.variable },
   ]);
 
-  return [editorTheme, syntaxHighlighting(highlightStyle)];
+  return [editorTheme, syntaxHighlighting(highlightStyle), glassOverlay];
 }
 
 function languageExtension(lang: string): Extension {
@@ -117,6 +137,7 @@ export const CodeMirrorPane = forwardRef<CodeMirrorHandle, CodeMirrorPaneProps>(
       initialCursorOffset,
       language,
       theme,
+      hasBackdrop,
       editorSettings,
       shortcuts,
       shadowRoot,
@@ -227,7 +248,7 @@ export const CodeMirrorPane = forwardRef<CodeMirrorHandle, CodeMirrorPaneProps>(
         extensions: [
           history(),
           langComp.current.of(languageExtension(language)),
-          themeComp.current.of(buildCodeMirrorTheme(theme)),
+          themeComp.current.of(buildCodeMirrorTheme(theme, hasBackdrop)),
           optsComp.current.of(buildOptionsExtension(editorSettings)),
           keysComp.current.of(buildKeymapExtension(shortcuts)),
           EditorView.updateListener.of((update) => {
@@ -261,9 +282,9 @@ export const CodeMirrorPane = forwardRef<CodeMirrorHandle, CodeMirrorPaneProps>(
 
     useEffect(() => {
       viewRef.current?.dispatch({
-        effects: themeComp.current.reconfigure(buildCodeMirrorTheme(theme)),
+        effects: themeComp.current.reconfigure(buildCodeMirrorTheme(theme, hasBackdrop)),
       });
-    }, [theme]);
+    }, [theme, hasBackdrop]);
 
     useEffect(() => {
       viewRef.current?.dispatch({

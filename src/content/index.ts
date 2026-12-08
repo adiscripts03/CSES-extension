@@ -121,7 +121,7 @@ async function init(): Promise<void> {
   }
 
   if (prefs.features.leetcodeUi) {
-    injectLeetCodeTheme(prefs.editor.theme);
+    injectLeetCodeTheme(prefs.editor);
   }
 
   const path = window.location.pathname;

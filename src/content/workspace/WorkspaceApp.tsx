@@ -22,8 +22,9 @@ import {
   saveSubmission,
 } from '../../shared/idb';
 import { PREFERENCES_STORAGE_KEY, sanitizePreferences, savePreferences } from '../../shared/preferences';
-import { getCsesDarkState, getThemeInlineStyle, resolveTheme } from '../../shared/themes';
-import { loadBookmarksMap, saveBookmark } from '../../shared/storage';
+import { CUSTOM_WALLPAPER_KEY, loadBookmarksMap, loadCustomWallpaper, saveBookmark } from '../../shared/storage';
+import { ThemeSceneLayer } from '../../shared/ThemeSceneLayer';
+import { getCsesDarkState, getThemeInlineStyle, hasVisualBackdrop, resolveTheme } from '../../shared/themes';
 import { BUILTIN_DEFAULT_TEMPLATES, resolveTemplateCursor } from '../../shared/templateUtils';
 import type {
   CodeDraft,
@@ -130,6 +131,11 @@ export function WorkspaceApp({
   };
 
   const [csesDark, setCsesDark] = useState<boolean>(getCsesDarkState);
+  const [customWallpaper, setCustomWallpaper] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadCustomWallpaper().then(setCustomWallpaper);
+  }, []);
 
   useEffect(() => {
     const onTheme = () => setCsesDark(getCsesDarkState());
@@ -146,6 +152,10 @@ export function WorkspaceApp({
         const next = sanitizePreferences(changes[PREFERENCES_STORAGE_KEY].newValue);
         setPrefs(next);
         onSplitRatioChange(next.workspace.splitRatio);
+      }
+      if (area === 'local' && changes[CUSTOM_WALLPAPER_KEY]) {
+        const val = changes[CUSTOM_WALLPAPER_KEY].newValue;
+        setCustomWallpaper(typeof val === 'string' && val.length > 0 ? val : null);
       }
     };
     chrome.storage?.onChanged?.addListener(onStorageChange);
@@ -377,12 +387,18 @@ export function WorkspaceApp({
   };
 
   const activeTheme = resolveTheme(prefs.editor.theme, csesDark);
-  const themeStyle = getThemeInlineStyle(activeTheme);
+  const backdropActive = hasVisualBackdrop(activeTheme, customWallpaper);
+  const themeStyle = getThemeInlineStyle(activeTheme, prefs.editor.panelOpacity, customWallpaper);
 
   const ui = {
     root: 'bg-[var(--cses-bg-page)] text-[var(--cses-text-primary)]',
-    bar: 'border-[var(--cses-border)] bg-[var(--cses-bg-surface)] text-[var(--cses-text-primary)]',
-    input: 'border-[var(--cses-border)] bg-[var(--cses-bg-page)] text-[var(--cses-text-primary)]',
+    bar: backdropActive
+      ? 'border-[var(--cses-border)] bg-[var(--cses-bg-surface-glass)] backdrop-blur-md text-[var(--cses-text-primary)]'
+      : 'border-[var(--cses-border)] bg-[var(--cses-bg-surface)] text-[var(--cses-text-primary)]',
+    editorArea: backdropActive
+      ? 'bg-[var(--cses-bg-surface-glass)] backdrop-blur-[2px]'
+      : '',
+    input: 'border-[var(--cses-border)] bg-[var(--cses-bg-page-glass)] text-[var(--cses-text-primary)]',
     btn: 'bg-[var(--cses-bg-muted)] text-[var(--cses-text-primary)] hover:bg-[var(--cses-bg-hover)]',
     iconBtn: 'text-[var(--cses-text-muted)] hover:bg-[var(--cses-bg-muted)] hover:text-[var(--cses-text-heading)]',
     muted: 'text-[var(--cses-text-muted)]',
@@ -393,11 +409,19 @@ export function WorkspaceApp({
   return (
     <div
       ref={rightPaneContainerRef}
-      style={themeStyle}
-      className={`flex h-full w-full flex-col overflow-hidden ${ui.root}`}
+      style={{
+        ...themeStyle,
+        ...(activeTheme.pageBgCss ? { background: activeTheme.pageBgCss } : {}),
+      }}
+      className={`relative flex h-full w-full flex-col overflow-hidden ${ui.root}`}
     >
+      <ThemeSceneLayer
+        scene={activeTheme.scene}
+        animations={prefs.editor.themeAnimations}
+        customWallpaper={customWallpaper}
+      />
       {prefs.workspace.showToolbar && (
-        <div className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs ${ui.bar}`}>
+        <div className={`relative z-10 flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs ${ui.bar}`}>
           <div className="flex items-center gap-1.5">
             <select
               aria-label="Language"
@@ -547,7 +571,7 @@ export function WorkspaceApp({
         </div>
       )}
 
-      <div className="min-h-0 flex-1">
+      <div className={`relative z-10 min-h-0 flex-1 ${ui.editorArea}`}>
         {loadedDraft.ready ? (
           <CodeMirrorPane
             ref={editorRef}
@@ -555,6 +579,7 @@ export function WorkspaceApp({
             initialCursorOffset={loadedDraft.cursorOffset}
             language={selectedLang}
             theme={activeTheme}
+            hasBackdrop={backdropActive}
             editorSettings={prefs.editor}
             shortcuts={prefs.shortcuts}
             shadowRoot={shadowRoot}
@@ -571,7 +596,7 @@ export function WorkspaceApp({
 
       {drawerOpen && (
         <div
-          className={`flex shrink-0 flex-col border-t text-xs ${ui.bar}`}
+          className={`relative z-10 flex shrink-0 flex-col border-t text-xs ${ui.bar}`}
           style={{ height: `${drawerHeight}px` }}
         >
           <div
@@ -880,7 +905,7 @@ export function WorkspaceApp({
       )}
 
       {prefs.workspace.showStatusBar && (
-        <div className={`flex items-center justify-between border-t px-3 py-1 text-[11px] ${ui.bar} ${ui.muted}`}>
+        <div className={`relative z-10 flex items-center justify-between border-t px-3 py-1 text-[11px] ${ui.bar} ${ui.muted}`}>
           <div className="flex items-center gap-3">
             <span>Problem #{problemId}</span>
             <span>{saveStatus}</span>
@@ -990,10 +1015,12 @@ export function WorkspaceApp({
       <EditorSettingsModal
         isOpen={settingsOpen}
         preferences={prefs}
+        customWallpaper={customWallpaper}
         availableLanguages={languages.map((l) => l.value)}
         currentLanguage={selectedLang}
         onClose={() => setSettingsOpen(false)}
         onUpdatePreferences={handleUpdatePreferences}
+        onWallpaperChange={setCustomWallpaper}
       />
     </div>
   );

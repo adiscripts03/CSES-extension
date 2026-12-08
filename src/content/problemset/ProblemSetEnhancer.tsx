@@ -3,8 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { Bookmark, Search } from 'lucide-react';
 import shadowCss from '../../styles/shadow.css?inline';
 import { PREFERENCES_STORAGE_KEY, sanitizePreferences } from '../../shared/preferences';
-import { saveBookmark } from '../../shared/storage';
-import { getCsesDarkState, getThemeInlineStyle, resolveTheme } from '../../shared/themes';
+import { CUSTOM_WALLPAPER_KEY, loadCustomWallpaper, saveBookmark } from '../../shared/storage';
+import { ThemeSceneLayer } from '../../shared/ThemeSceneLayer';
+import { getCsesDarkState, getThemeInlineStyle, hasVisualBackdrop, resolveTheme } from '../../shared/themes';
 import type {
   AuthState,
   BookmarkRecord,
@@ -35,7 +36,12 @@ function ProblemSetBar({
   const [sortBy, setSortBy] = useState<'default' | 'accepted' | 'rate'>('default');
   const [bookmarks, setBookmarks] = useState(initialBookmarks);
   const [csesDark, setCsesDark] = useState<boolean>(getCsesDarkState);
-  const [themeId, setThemeId] = useState(preferences.editor.theme);
+  const [editorPrefs, setEditorPrefs] = useState(preferences.editor);
+  const [customWallpaper, setCustomWallpaper] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadCustomWallpaper().then(setCustomWallpaper);
+  }, []);
 
   useEffect(() => {
     const onTheme = () => setCsesDark(getCsesDarkState());
@@ -50,7 +56,11 @@ function ProblemSetBar({
     ) => {
       if (area === 'sync' && changes[PREFERENCES_STORAGE_KEY]) {
         const next = sanitizePreferences(changes[PREFERENCES_STORAGE_KEY].newValue);
-        setThemeId(next.editor.theme);
+        setEditorPrefs(next.editor);
+      }
+      if (area === 'local' && changes[CUSTOM_WALLPAPER_KEY]) {
+        const val = changes[CUSTOM_WALLPAPER_KEY].newValue;
+        setCustomWallpaper(typeof val === 'string' && val.length > 0 ? val : null);
       }
     };
     chrome.storage?.onChanged?.addListener(onStorageChange);
@@ -99,12 +109,15 @@ function ProblemSetBar({
     [progressMap],
   );
 
-  const activeTheme = resolveTheme(themeId, csesDark);
-  const themeStyle = getThemeInlineStyle(activeTheme);
+  const activeTheme = resolveTheme(editorPrefs.theme, csesDark);
+  const backdropActive = hasVisualBackdrop(activeTheme, customWallpaper);
+  const themeStyle = getThemeInlineStyle(activeTheme, editorPrefs.panelOpacity, customWallpaper);
 
   const ui = {
-    card: 'border-[var(--cses-border)] bg-[var(--cses-bg-surface)] text-[var(--cses-text-primary)]',
-    input: 'border-[var(--cses-border)] bg-[var(--cses-bg-page)] text-[var(--cses-text-primary)]',
+    card: backdropActive
+      ? 'border-[var(--cses-border)] bg-[var(--cses-bg-surface-glass)] backdrop-blur-md text-[var(--cses-text-primary)]'
+      : 'border-[var(--cses-border)] bg-[var(--cses-bg-surface)] text-[var(--cses-text-primary)]',
+    input: 'border-[var(--cses-border)] bg-[var(--cses-bg-page-glass)] text-[var(--cses-text-primary)]',
     pillIdle: 'bg-[var(--cses-bg-muted)] text-[var(--cses-text-muted)] hover:text-[var(--cses-text-heading)]',
     rowHover: 'hover:bg-[var(--cses-bg-hover)]',
     link: 'text-[var(--cses-text-primary)] hover:text-[var(--cses-link-hover)]',
@@ -112,7 +125,13 @@ function ProblemSetBar({
   };
 
   return (
-    <div style={themeStyle} className={`mb-4 rounded-lg border p-4 text-xs ${ui.card}`}>
+    <div style={themeStyle} className={`relative mb-4 overflow-hidden rounded-lg border p-4 text-xs ${ui.card}`}>
+      <ThemeSceneLayer
+        scene={activeTheme.scene}
+        animations={editorPrefs.themeAnimations}
+        customWallpaper={customWallpaper}
+      />
+      <div className="relative z-10">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="text-sm font-semibold">CSES Enhanced Problem Explorer</span>
@@ -256,6 +275,7 @@ function ProblemSetBar({
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

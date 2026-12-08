@@ -4,6 +4,17 @@ import type { ThemeId } from './types';
 export type ThemeCategory = 'default' | 'dev' | 'world';
 export type ConcreteThemeId = Exclude<ThemeId, 'sync'>;
 
+export type ThemeSceneType =
+  | 'none'
+  | 'web-crawler'
+  | 'anime-sakura'
+  | 'anime-train'
+  | 'anime-cyber'
+  | 'pixel-arcade'
+  | 'grid'
+  | 'vintage-paper'
+  | 'midnight';
+
 export interface ThemeColors {
   bgPage: string;
   bgSurface: string;
@@ -49,8 +60,10 @@ export interface ThemeDefinition {
   category: ThemeCategory;
   isDark: boolean;
   description: string;
+  scene: ThemeSceneType;
+  rgbPage: string;
+  rgbSurface: string;
   pageBgCss?: string;
-  surfaceBlur?: boolean;
   colors: ThemeColors;
   syntax: SyntaxPalette;
 }
@@ -62,6 +75,9 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     category: 'default',
     isDark: true,
     description: 'Default CSES Enhanced dark IDE palette',
+    scene: 'none',
+    rgbPage: '15, 17, 23',
+    rgbSurface: '22, 25, 34',
     colors: {
       bgPage: '#0f1117',
       bgSurface: '#161922',
@@ -106,6 +122,9 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     category: 'default',
     isDark: false,
     description: 'Clean high-contrast daylight workspace',
+    scene: 'none',
+    rgbPage: '247, 248, 250',
+    rgbSurface: '255, 255, 255',
     colors: {
       bgPage: '#f7f8fa',
       bgSurface: '#ffffff',
@@ -150,6 +169,9 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     category: 'dev',
     isDark: true,
     description: 'Vampire purple surfaces with vivid neon syntax',
+    scene: 'none',
+    rgbPage: '30, 31, 41',
+    rgbSurface: '40, 42, 54',
     colors: {
       bgPage: '#1e1f29',
       bgSurface: '#282a36',
@@ -194,6 +216,9 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     category: 'dev',
     isDark: true,
     description: 'Deep indigo night sky with electric blue & lavender',
+    scene: 'none',
+    rgbPage: '22, 22, 30',
+    rgbSurface: '26, 27, 38',
     colors: {
       bgPage: '#16161e',
       bgSurface: '#1a1b26',
@@ -238,6 +263,9 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     category: 'dev',
     isDark: true,
     description: 'Warm soothing pastels on rich espresso base',
+    scene: 'none',
+    rgbPage: '24, 24, 37',
+    rgbSurface: '30, 30, 46',
     colors: {
       bgPage: '#181825',
       bgSurface: '#1e1e2e',
@@ -282,6 +310,9 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     category: 'dev',
     isDark: true,
     description: 'Arctic frost blues and calm slate surfaces',
+    scene: 'none',
+    rgbPage: '36, 41, 51',
+    rgbSurface: '46, 52, 64',
     colors: {
       bgPage: '#242933',
       bgSurface: '#2e3440',
@@ -326,6 +357,9 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     category: 'dev',
     isDark: true,
     description: 'Retro groove earthy tones with warm amber & moss',
+    scene: 'none',
+    rgbPage: '29, 32, 33',
+    rgbSurface: '40, 40, 40',
     colors: {
       bgPage: '#1d2021',
       bgSurface: '#282828',
@@ -365,24 +399,74 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     },
   },
   {
-    id: 'sakura-night',
-    name: 'Sakura Night',
+    id: 'web-crawler',
+    name: 'Web Crawler',
     category: 'world',
     isDark: true,
-    description: 'Twilight plum backdrop with cherry-blossom pink accents',
-    pageBgCss:
-      'radial-gradient(circle at 12% 18%, rgba(244, 114, 182, 0.14), transparent 38%), radial-gradient(circle at 88% 82%, rgba(192, 132, 252, 0.12), transparent 42%), #17101c',
-    surfaceBlur: true,
+    description: 'Corner spiderwebs, hanging crimson spiders & obsidian glass',
+    scene: 'web-crawler',
+    rgbPage: '13, 13, 18',
+    rgbSurface: '19, 19, 26',
+    pageBgCss: 'radial-gradient(circle at 20% 20%, rgba(225, 29, 72, 0.08), transparent 45%), #0d0d12',
     colors: {
-      bgPage: '#17101c',
-      bgSurface: 'rgba(31, 21, 39, 0.9)',
-      bgMuted: '#2c1f38',
-      bgHover: '#362645',
+      bgPage: '#0d0d12',
+      bgSurface: '#13131a',
+      bgMuted: '#1f1f2b',
+      bgHover: '#292433',
+      border: '#2d2633',
+      borderSubtle: '#452b35',
+      textPrimary: '#f1f1f4',
+      textHeading: '#ffffff',
+      textMuted: '#9894a6',
+      accent: '#e11d48',
+      accentText: '#ffffff',
+      linkHover: '#fb7185',
+      success: '#4ade80',
+      successBg: 'rgba(74, 222, 128, 0.16)',
+      warning: '#fbbf24',
+      warningBg: 'rgba(251, 191, 36, 0.16)',
+      danger: '#ef4444',
+      dangerBg: 'rgba(239, 68, 68, 0.18)',
+      codeText: '#fda4af',
+    },
+    syntax: {
+      bg: '#13131a',
+      gutterBg: '#101016',
+      gutterText: '#625d73',
+      selection: 'rgba(225, 29, 72, 0.25)',
+      cursor: '#fb7185',
+      activeLine: 'rgba(255, 255, 255, 0.04)',
+      keyword: '#fb7185',
+      string: '#a7f3d0',
+      number: '#fbbf24',
+      comment: '#6b677d',
+      function: '#60a5fa',
+      type: '#c084fc',
+      operator: '#94a3b8',
+      variable: '#f1f1f4',
+    },
+  },
+  {
+    id: 'sakura-night',
+    name: 'Anime: Sakura Shrine',
+    category: 'world',
+    isDark: true,
+    description: 'Moonlit torii gate, Mt. Fuji & drifting cherry blossom petals',
+    scene: 'anime-sakura',
+    rgbPage: '22, 14, 29',
+    rgbSurface: '30, 20, 40',
+    pageBgCss:
+      'radial-gradient(circle at 75% 22%, rgba(244, 114, 182, 0.16), transparent 42%), linear-gradient(180deg, #1b1026 0%, #120c1a 100%)',
+    colors: {
+      bgPage: '#160e1d',
+      bgSurface: '#1e1428',
+      bgMuted: '#2c1d3a',
+      bgHover: '#38254a',
       border: '#3f2a4f',
-      borderSubtle: '#513766',
+      borderSubtle: '#543869',
       textPrimary: '#f7e9f2',
       textHeading: '#fff5fb',
-      textMuted: '#b79ec4',
+      textMuted: '#bda3cc',
       accent: '#f472b6',
       accentText: '#1d0d19',
       linkHover: '#f9a8d4',
@@ -396,15 +480,15 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     },
     syntax: {
       bg: '#1c1324',
-      gutterBg: '#1c1324',
+      gutterBg: '#191021',
       gutterText: '#7a5c8a',
-      selection: '#432954',
+      selection: 'rgba(244, 114, 182, 0.24)',
       cursor: '#f472b6',
-      activeLine: '#251930',
+      activeLine: 'rgba(255, 255, 255, 0.04)',
       keyword: '#f472b6',
       string: '#86efac',
       number: '#fda4af',
-      comment: '#826794',
+      comment: '#8a6d9e',
       function: '#c084fc',
       type: '#fbcfe8',
       operator: '#f9a8d4',
@@ -412,49 +496,101 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     },
   },
   {
-    id: 'vintage-paper',
-    name: 'Vintage Paper',
+    id: 'anime-train',
+    name: 'Anime: Midnight Express',
     category: 'world',
-    isDark: false,
-    description: 'Warm archival parchment with crisp ink contrast',
+    isDark: true,
+    description: 'Lo-fi night train window overlooking passing skyline lights',
+    scene: 'anime-train',
+    rgbPage: '15, 19, 34',
+    rgbSurface: '21, 27, 46',
     pageBgCss:
-      'radial-gradient(circle at 80% 10%, rgba(180, 83, 9, 0.05), transparent 40%), #f4ecd8',
+      'linear-gradient(180deg, #10162b 0%, #1a223f 55%, #121524 100%)',
     colors: {
-      bgPage: '#f4ecd8',
-      bgSurface: '#fbf6e9',
-      bgMuted: '#eadec2',
-      bgHover: '#e2d2b0',
-      border: '#d6c6a5',
-      borderSubtle: '#c8b48b',
-      textPrimary: '#2c241b',
-      textHeading: '#1c1610',
-      textMuted: '#6b5c4a',
-      accent: '#9a3412',
-      accentText: '#fffbeb',
-      linkHover: '#b45309',
-      success: '#15803d',
-      successBg: 'rgba(21, 128, 61, 0.14)',
-      warning: '#a16207',
-      warningBg: 'rgba(161, 98, 7, 0.15)',
-      danger: '#b91c1c',
-      dangerBg: 'rgba(185, 28, 28, 0.12)',
-      codeText: '#7c2d12',
+      bgPage: '#0f1322',
+      bgSurface: '#151b2e',
+      bgMuted: '#202945',
+      bgHover: '#283354',
+      border: '#2c3759',
+      borderSubtle: '#3c4b78',
+      textPrimary: '#e6ecf8',
+      textHeading: '#ffffff',
+      textMuted: '#94a3c4',
+      accent: '#f59e0b',
+      accentText: '#140f04',
+      linkHover: '#fcd34d',
+      success: '#4ade80',
+      successBg: 'rgba(74, 222, 128, 0.16)',
+      warning: '#fbbf24',
+      warningBg: 'rgba(251, 191, 36, 0.16)',
+      danger: '#fb7185',
+      dangerBg: 'rgba(251, 113, 133, 0.18)',
+      codeText: '#93c5fd',
     },
     syntax: {
-      bg: '#fbf6e9',
-      gutterBg: '#f2e8d0',
-      gutterText: '#8c7a62',
-      selection: '#e5d4b1',
-      cursor: '#9a3412',
-      activeLine: '#f3ebd6',
-      keyword: '#9a3412',
-      string: '#166534',
-      number: '#0369a1',
-      comment: '#8a7965',
-      function: '#6b21a8',
-      type: '#b45309',
-      operator: '#7c2d12',
-      variable: '#2c241b',
+      bg: '#151b2e',
+      gutterBg: '#121728',
+      gutterText: '#5e6d94',
+      selection: 'rgba(245, 158, 11, 0.22)',
+      cursor: '#fbbf24',
+      activeLine: 'rgba(255, 255, 255, 0.04)',
+      keyword: '#f472b6',
+      string: '#6ee7b7',
+      number: '#fbbf24',
+      comment: '#6b7aa3',
+      function: '#60a5fa',
+      type: '#fcd34d',
+      operator: '#93c5fd',
+      variable: '#e6ecf8',
+    },
+  },
+  {
+    id: 'anime-cyber',
+    name: 'Anime: Cyber Rain',
+    category: 'world',
+    isDark: true,
+    description: 'Neon Tokyo skyline with animated rain streaks & glass blur',
+    scene: 'anime-cyber',
+    rgbPage: '10, 14, 24',
+    rgbSurface: '15, 20, 34',
+    pageBgCss:
+      'radial-gradient(circle at 20% 80%, rgba(236, 72, 153, 0.12), transparent 45%), radial-gradient(circle at 80% 20%, rgba(34, 211, 238, 0.12), transparent 45%), #0a0e18',
+    colors: {
+      bgPage: '#0a0e18',
+      bgSurface: '#0f1422',
+      bgMuted: '#192238',
+      bgHover: '#212d4a',
+      border: '#23304d',
+      borderSubtle: '#32456e',
+      textPrimary: '#e2f1ff',
+      textHeading: '#ffffff',
+      textMuted: '#88a1c4',
+      accent: '#06b6d4',
+      accentText: '#04131a',
+      linkHover: '#22d3ee',
+      success: '#34d399',
+      successBg: 'rgba(52, 211, 153, 0.16)',
+      warning: '#fbbf24',
+      warningBg: 'rgba(251, 191, 36, 0.16)',
+      danger: '#f43f5e',
+      dangerBg: 'rgba(244, 63, 94, 0.18)',
+      codeText: '#67e8f9',
+    },
+    syntax: {
+      bg: '#0f1422',
+      gutterBg: '#0c101c',
+      gutterText: '#4e6387',
+      selection: 'rgba(34, 211, 238, 0.22)',
+      cursor: '#22d3ee',
+      activeLine: 'rgba(255, 255, 255, 0.04)',
+      keyword: '#ec4899',
+      string: '#34d399',
+      number: '#fbbf24',
+      comment: '#5e749c',
+      function: '#22d3ee',
+      type: '#a78bfa',
+      operator: '#67e8f9',
+      variable: '#e2f1ff',
     },
   },
   {
@@ -462,7 +598,10 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     name: 'Pixel Arcade',
     category: 'world',
     isDark: true,
-    description: 'Retro 8-bit midnight cabinet with neon cyan & lime',
+    description: '8-bit pixel sky, twinkling stars, CRT scanlines & neon cyan',
+    scene: 'pixel-arcade',
+    rgbPage: '12, 10, 29',
+    rgbSurface: '21, 18, 48',
     pageBgCss:
       'linear-gradient(rgba(34, 211, 238, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(34, 211, 238, 0.03) 1px, transparent 1px), #0c0a1d',
     colors: {
@@ -504,11 +643,63 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     },
   },
   {
+    id: 'vintage-paper',
+    name: 'Vintage Paper',
+    category: 'world',
+    isDark: false,
+    description: 'Archival parchment paper with botanical ink corner flourishes',
+    scene: 'vintage-paper',
+    rgbPage: '244, 236, 216',
+    rgbSurface: '251, 246, 233',
+    pageBgCss:
+      'radial-gradient(circle at 80% 10%, rgba(180, 83, 9, 0.06), transparent 40%), #f4ecd8',
+    colors: {
+      bgPage: '#f4ecd8',
+      bgSurface: '#fbf6e9',
+      bgMuted: '#eadec2',
+      bgHover: '#e2d2b0',
+      border: '#d6c6a5',
+      borderSubtle: '#c8b48b',
+      textPrimary: '#2c241b',
+      textHeading: '#1c1610',
+      textMuted: '#6b5c4a',
+      accent: '#9a3412',
+      accentText: '#fffbeb',
+      linkHover: '#b45309',
+      success: '#15803d',
+      successBg: 'rgba(21, 128, 61, 0.14)',
+      warning: '#a16207',
+      warningBg: 'rgba(161, 98, 7, 0.15)',
+      danger: '#b91c1c',
+      dangerBg: 'rgba(185, 28, 28, 0.12)',
+      codeText: '#7c2d12',
+    },
+    syntax: {
+      bg: '#fbf6e9',
+      gutterBg: '#f2e8d0',
+      gutterText: '#8c7a62',
+      selection: '#e5d4b1',
+      cursor: '#9a3412',
+      activeLine: '#f3ebd6',
+      keyword: '#9a3412',
+      string: '#166534',
+      number: '#0369a1',
+      comment: '#8a7965',
+      function: '#6b21a8',
+      type: '#b45309',
+      operator: '#7c2d12',
+      variable: '#2c241b',
+    },
+  },
+  {
     id: 'classic-midnight',
     name: 'Classic Midnight',
     category: 'world',
     isDark: true,
-    description: 'Ultra-deep OLED navy with crisp sapphire highlights',
+    description: 'Ultra-deep OLED navy with twinkling constellation starfield',
+    scene: 'midnight',
+    rgbPage: '5, 8, 17',
+    rgbSurface: '11, 16, 29',
     colors: {
       bgPage: '#050811',
       bgSurface: '#0b101d',
@@ -552,9 +743,12 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     name: 'Grid',
     category: 'world',
     isDark: true,
-    description: 'Engineering blueprint grid with sharp cyan telemetry lines',
+    description: 'Engineering blueprint grid with crosshairs & telemetry scan',
+    scene: 'grid',
+    rgbPage: '10, 16, 23',
+    rgbSurface: '16, 25, 35',
     pageBgCss:
-      'linear-gradient(rgba(56, 189, 248, 0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.055) 1px, transparent 1px), #0a1017',
+      'linear-gradient(rgba(56, 189, 248, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.06) 1px, transparent 1px), #0a1017',
     colors: {
       bgPage: '#0a1017',
       bgSurface: '#101923',
@@ -622,11 +816,28 @@ export function resolveTheme(themeId: ThemeId, csesDark: boolean): ThemeDefiniti
   return THEME_MAP.get(themeId) ?? THEME_MAP.get('dark')!;
 }
 
-export function getThemeCssVarEntries(theme: ThemeDefinition): Array<[string, string]> {
+export function hasVisualBackdrop(theme: ThemeDefinition, customWallpaper?: string | null): boolean {
+  return theme.scene !== 'none' || Boolean(customWallpaper);
+}
+
+export function getThemeCssVarEntries(
+  theme: ThemeDefinition,
+  panelOpacity = 0.86,
+  hasBackdrop = false,
+): Array<[string, string]> {
   const c = theme.colors;
+  const surfaceGlass = hasBackdrop
+    ? `rgba(${theme.rgbSurface}, ${panelOpacity})`
+    : c.bgSurface;
+  const pageGlass = hasBackdrop
+    ? `rgba(${theme.rgbPage}, ${Math.min(1, panelOpacity + 0.04)})`
+    : c.bgPage;
+
   return [
     ['--cses-bg-page', c.bgPage],
     ['--cses-bg-surface', c.bgSurface],
+    ['--cses-bg-page-glass', pageGlass],
+    ['--cses-bg-surface-glass', surfaceGlass],
     ['--cses-bg-muted', c.bgMuted],
     ['--cses-bg-hover', c.bgHover],
     ['--cses-border', c.border],
@@ -647,26 +858,41 @@ export function getThemeCssVarEntries(theme: ThemeDefinition): Array<[string, st
   ];
 }
 
-export function getThemeInlineStyle(theme: ThemeDefinition): CSSProperties {
+export function getThemeInlineStyle(
+  theme: ThemeDefinition,
+  panelOpacity = 0.86,
+  customWallpaper?: string | null,
+): CSSProperties {
   const vars: Record<string, string> = {};
-  for (const [key, value] of getThemeCssVarEntries(theme)) {
+  const backdrop = hasVisualBackdrop(theme, customWallpaper);
+  for (const [key, value] of getThemeCssVarEntries(theme, panelOpacity, backdrop)) {
     vars[key] = value;
   }
   vars.colorScheme = theme.isDark ? 'dark' : 'light';
   return vars as CSSProperties;
 }
 
-export function buildCssVarsDeclaration(theme: ThemeDefinition): string {
-  const decls = getThemeCssVarEntries(theme)
+export function buildCssVarsDeclaration(
+  theme: ThemeDefinition,
+  panelOpacity = 0.86,
+  customWallpaper?: string | null,
+): string {
+  const backdrop = hasVisualBackdrop(theme, customWallpaper);
+  const decls = getThemeCssVarEntries(theme, panelOpacity, backdrop)
     .map(([k, v]) => `${k}: ${v};`)
     .join('\n  ');
   return `${decls}\n  color-scheme: ${theme.isDark ? 'dark' : 'light'};`;
 }
 
-export function applyDocumentThemeVars(theme: ThemeDefinition): void {
+export function applyDocumentThemeVars(
+  theme: ThemeDefinition,
+  panelOpacity = 0.86,
+  customWallpaper?: string | null,
+): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  for (const [k, v] of getThemeCssVarEntries(theme)) {
+  const backdrop = hasVisualBackdrop(theme, customWallpaper);
+  for (const [k, v] of getThemeCssVarEntries(theme, panelOpacity, backdrop)) {
     root.style.setProperty(k, v);
   }
   root.style.colorScheme = theme.isDark ? 'dark' : 'light';
