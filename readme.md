@@ -4,6 +4,19 @@ A local-first Chrome & Edge (Manifest V3) extension that turns [cses.fi](https:/
 
 ---
 
+## Screenshots
+
+### Split-Screen Workspace (Light Mode)
+![Split-Screen Workspace in Light Mode](docs/screenshots/workspace-light.jpg)
+
+### Dark Mode & Extension Popup
+![Dark Mode Workspace and Popup](docs/screenshots/workspace-dark-popup.jpg)
+
+### Analytics Dashboard
+![CSES Enhanced Analytics Dashboard](docs/screenshots/analytics-dashboard.jpg)
+
+---
+
 ## Features
 
 - **LeetCode-Style UI:** Clean dark & light themes, card-style problem lists, constraint pills, `#ID` / Category / Acceptance % badges, and `← Prev` / `Next →` problem navigation.
