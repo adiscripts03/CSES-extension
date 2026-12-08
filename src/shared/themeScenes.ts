@@ -242,12 +242,24 @@ export function getSceneSvgHtml(scene: ThemeSceneType): string {
 
     case 'vintage-paper':
       return `
-        <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;opacity:0.32">
-          <g stroke="#9a3412" stroke-width="1.2" fill="none">
-            <path d="M24,90 Q24,24 90,24 M34,64 Q34,34 64,34"/>
-            <path d="M1176,90 Q1176,24 1110,24 M1166,64 Q1166,34 1136,34"/>
-            <path d="M24,710 Q24,776 90,776 M34,736 Q34,766 64,766"/>
-            <path d="M1176,710 Q1176,776 1110,776 M1166,736 Q1166,766 1136,766"/>
+        <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%">
+          <defs>
+            <filter id="cses-paper-grain" x="0%" y="0%" width="100%" height="100%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" stitchTiles="stitch" result="noise"/>
+              <feColorMatrix type="matrix" values="0 0 0 0 0.48  0 0 0 0 0.34  0 0 0 0 0.18  0 0 0 0.16 0"/>
+            </filter>
+            <radialGradient id="cses-paper-vig" cx="50%" cy="50%" r="70%">
+              <stop offset="55%" stop-color="#f4ecd8" stop-opacity="0"/>
+              <stop offset="100%" stop-color="#85582b" stop-opacity="0.28"/>
+            </radialGradient>
+          </defs>
+          <rect width="1200" height="800" filter="url(#cses-paper-grain)"/>
+          <rect width="1200" height="800" fill="url(#cses-paper-vig)"/>
+          <g stroke="#9a3412" stroke-width="1.3" fill="none" opacity="0.38">
+            <path d="M24,96 Q24,24 96,24 M36,68 Q36,36 68,36"/>
+            <path d="M1176,96 Q1176,24 1104,24 M1164,68 Q1164,36 1132,36"/>
+            <path d="M24,704 Q24,776 96,776 M36,732 Q36,764 68,764"/>
+            <path d="M1176,704 Q1176,776 1104,776 M1164,732 Q1164,764 1132,764"/>
           </g>
         </svg>
       `;
@@ -286,7 +298,7 @@ export function buildSceneBackdropHtml(
       : null;
 
   const wallpaperMarkup = safeWallpaper
-    ? `<div style="position:absolute;inset:0;background-image:url('${safeWallpaper.replace(/'/g, '%27')}');background-size:cover;background-position:center;opacity:0.45"></div>`
+    ? `<div style="position:absolute;inset:0;background-image:url('${safeWallpaper.replace(/'/g, '%27')}');background-size:cover;background-position:center;opacity:0.92"></div>`
     : '';
 
   const sceneMarkup = getSceneSvgHtml(scene);

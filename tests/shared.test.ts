@@ -87,7 +87,7 @@ describe('Shared utilities', () => {
       editor: { theme: 'tokyo-night', panelOpacity: 0.2, themeAnimations: false },
     });
     expect(prefs.editor.theme).toBe('tokyo-night');
-    expect(prefs.editor.panelOpacity).toBe(0.55);
+    expect(prefs.editor.panelOpacity).toBe(0.35);
     expect(prefs.editor.themeAnimations).toBe(false);
 
     expect(resolveTheme('sync', true).id).toBe('dark');

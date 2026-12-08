@@ -26,7 +26,10 @@ function buildThemeCss(
       ? 'background-size: 24px 24px, 24px 24px, auto !important;'
       : '';
   const surfaceBg = backdrop ? `rgba(${theme.rgbSurface}, ${panelOpacity})` : c.bgSurface;
-  const glass = backdrop ? 'backdrop-filter: blur(10px) !important;' : '';
+  const glass = backdrop ? 'backdrop-filter: blur(12px) saturate(130%) !important;' : '';
+  const glowBorder = theme.glowBorder ?? c.border;
+  const headingShadow = backdrop && theme.isDark ? 'text-shadow: 0 1px 8px rgba(0, 0, 0, 0.72) !important;' : '';
+  const displayFont = theme.displayFont ? `font-family: ${theme.displayFont} !important;` : '';
 
   return `
   :root {
@@ -66,8 +69,10 @@ function buildThemeCss(
   }
   .navigation .title-block h1 {
     color: ${c.textHeading} !important;
+    ${displayFont}
+    ${headingShadow}
     font-weight: 600 !important;
-    letter-spacing: -0.01em !important;
+    letter-spacing: 0.01em !important;
   }
   .navigation .title-block h3 a {
     color: ${c.textMuted} !important;
@@ -134,20 +139,23 @@ function buildThemeCss(
   }
 
   .cses-enh-workspace {
-    border: 1px solid ${c.border} !important;
-    border-radius: 10px !important;
-    background: ${backdrop ? 'transparent' : c.bgPage} !important;
+    border: ${backdrop ? 'none' : `1px solid ${c.border}`} !important;
+    border-radius: ${backdrop ? '0' : '10px'} !important;
+    padding: ${backdrop ? '8px' : '0'} !important;
+    background: transparent !important;
   }
   .cses-enh-left-pane {
     background: ${surfaceBg} !important;
     ${glass}
     color: ${c.textPrimary} !important;
+    ${backdrop ? `border: 1px solid ${glowBorder} !important; border-radius: 12px !important; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28) !important;` : ''}
   }
   .cses-enh-splitter {
-    background: ${c.border} !important;
+    background: ${backdrop ? 'transparent' : c.border} !important;
+    border-radius: 9999px !important;
   }
   .cses-enh-splitter:hover {
-    background: ${c.accent} !important;
+    background: ${backdrop ? glowBorder : c.accent} !important;
   }
   ul.task-constraints {
     display: flex !important;
@@ -167,11 +175,14 @@ function buildThemeCss(
   }
   .md p, .md li {
     color: ${c.textPrimary} !important;
+    ${headingShadow}
     line-height: 1.65 !important;
     font-size: 14px !important;
   }
   .md h1, .md h2, .md h3 {
     color: ${c.textHeading} !important;
+    ${displayFont}
+    ${headingShadow}
     font-size: 15px !important;
     font-weight: 600 !important;
     margin-top: 20px !important;

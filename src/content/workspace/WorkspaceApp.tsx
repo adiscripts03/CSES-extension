@@ -388,15 +388,23 @@ export function WorkspaceApp({
 
   const activeTheme = resolveTheme(prefs.editor.theme, csesDark);
   const backdropActive = hasVisualBackdrop(activeTheme, customWallpaper);
+  const hasHostBgLayer = prefs.features.leetcodeUi;
   const themeStyle = getThemeInlineStyle(activeTheme, prefs.editor.panelOpacity, customWallpaper);
 
   const ui = {
-    root: 'bg-[var(--cses-bg-page)] text-[var(--cses-text-primary)]',
+    root: backdropActive
+      ? hasHostBgLayer
+        ? 'bg-transparent text-[var(--cses-text-primary)]'
+        : 'bg-[var(--cses-bg-page)] text-[var(--cses-text-primary)]'
+      : 'bg-[var(--cses-bg-page)] text-[var(--cses-text-primary)]',
+    cardShell: backdropActive
+      ? 'rounded-xl border border-[var(--cses-glow-border)] bg-[var(--cses-bg-surface-glass)] backdrop-blur-md shadow-xl overflow-hidden'
+      : 'overflow-hidden',
     bar: backdropActive
-      ? 'border-[var(--cses-border)] bg-[var(--cses-bg-surface-glass)] backdrop-blur-md text-[var(--cses-text-primary)]'
+      ? 'border-[var(--cses-border)] bg-transparent text-[var(--cses-text-primary)]'
       : 'border-[var(--cses-border)] bg-[var(--cses-bg-surface)] text-[var(--cses-text-primary)]',
     editorArea: backdropActive
-      ? 'bg-[var(--cses-bg-surface-glass)] backdrop-blur-[2px]'
+      ? 'bg-transparent'
       : '',
     input: 'border-[var(--cses-border)] bg-[var(--cses-bg-page-glass)] text-[var(--cses-text-primary)]',
     btn: 'bg-[var(--cses-bg-muted)] text-[var(--cses-text-primary)] hover:bg-[var(--cses-bg-hover)]',
@@ -411,17 +419,20 @@ export function WorkspaceApp({
       ref={rightPaneContainerRef}
       style={{
         ...themeStyle,
-        ...(activeTheme.pageBgCss ? { background: activeTheme.pageBgCss } : {}),
+        ...(!hasHostBgLayer && activeTheme.pageBgCss ? { background: activeTheme.pageBgCss } : {}),
       }}
-      className={`relative flex h-full w-full flex-col overflow-hidden ${ui.root}`}
+      className={`relative flex h-full w-full flex-col overflow-hidden ${backdropActive ? 'gap-2.5' : ''} ${ui.root}`}
     >
-      <ThemeSceneLayer
-        scene={activeTheme.scene}
-        animations={prefs.editor.themeAnimations}
-        customWallpaper={customWallpaper}
-      />
+      {!hasHostBgLayer && (
+        <ThemeSceneLayer
+          scene={activeTheme.scene}
+          animations={prefs.editor.themeAnimations}
+          customWallpaper={customWallpaper}
+        />
+      )}
+      <div className={`relative z-10 flex min-h-0 flex-1 flex-col ${ui.cardShell}`}>
       {prefs.workspace.showToolbar && (
-        <div className={`relative z-10 flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs ${ui.bar}`}>
+        <div className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs ${ui.bar}`}>
           <div className="flex items-center gap-1.5">
             <select
               aria-label="Language"
@@ -593,10 +604,11 @@ export function WorkspaceApp({
           <div className={`p-4 text-xs ${ui.muted}`}>Loading editor...</div>
         )}
       </div>
+      </div>
 
       {drawerOpen && (
         <div
-          className={`relative z-10 flex shrink-0 flex-col border-t text-xs ${ui.bar}`}
+          className={`relative z-10 flex shrink-0 flex-col text-xs ${backdropActive ? ui.cardShell : `border-t ${ui.bar}`}`}
           style={{ height: `${drawerHeight}px` }}
         >
           <div
@@ -905,7 +917,7 @@ export function WorkspaceApp({
       )}
 
       {prefs.workspace.showStatusBar && (
-        <div className={`relative z-10 flex items-center justify-between border-t px-3 py-1 text-[11px] ${ui.bar} ${ui.muted}`}>
+        <div className={`relative z-10 flex items-center justify-between px-3 py-1 text-[11px] ${backdropActive ? 'rounded-xl border border-[var(--cses-glow-border)] bg-[var(--cses-bg-surface-glass)] backdrop-blur-md' : `border-t ${ui.bar}`} ${ui.muted}`}>
           <div className="flex items-center gap-3">
             <span>Problem #{problemId}</span>
             <span>{saveStatus}</span>

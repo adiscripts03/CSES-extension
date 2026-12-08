@@ -63,6 +63,8 @@ export interface ThemeDefinition {
   scene: ThemeSceneType;
   rgbPage: string;
   rgbSurface: string;
+  glowBorder?: string;
+  displayFont?: string;
   pageBgCss?: string;
   colors: ThemeColors;
   syntax: SyntaxPalette;
@@ -407,6 +409,7 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     scene: 'web-crawler',
     rgbPage: '13, 13, 18',
     rgbSurface: '19, 19, 26',
+    glowBorder: 'rgba(225, 29, 72, 0.36)',
     pageBgCss: 'radial-gradient(circle at 20% 20%, rgba(225, 29, 72, 0.08), transparent 45%), #0d0d12',
     colors: {
       bgPage: '#0d0d12',
@@ -455,6 +458,8 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     scene: 'anime-sakura',
     rgbPage: '22, 14, 29',
     rgbSurface: '30, 20, 40',
+    glowBorder: 'rgba(244, 114, 182, 0.34)',
+    displayFont: 'Georgia, "Times New Roman", serif',
     pageBgCss:
       'radial-gradient(circle at 75% 22%, rgba(244, 114, 182, 0.16), transparent 42%), linear-gradient(180deg, #1b1026 0%, #120c1a 100%)',
     colors: {
@@ -504,6 +509,8 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     scene: 'anime-train',
     rgbPage: '15, 19, 34',
     rgbSurface: '21, 27, 46',
+    glowBorder: 'rgba(251, 191, 36, 0.32)',
+    displayFont: 'Georgia, "Times New Roman", serif',
     pageBgCss:
       'linear-gradient(180deg, #10162b 0%, #1a223f 55%, #121524 100%)',
     colors: {
@@ -553,6 +560,7 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     scene: 'anime-cyber',
     rgbPage: '10, 14, 24',
     rgbSurface: '15, 20, 34',
+    glowBorder: 'rgba(34, 211, 238, 0.34)',
     pageBgCss:
       'radial-gradient(circle at 20% 80%, rgba(236, 72, 153, 0.12), transparent 45%), radial-gradient(circle at 80% 20%, rgba(34, 211, 238, 0.12), transparent 45%), #0a0e18',
     colors: {
@@ -602,6 +610,8 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     scene: 'pixel-arcade',
     rgbPage: '12, 10, 29',
     rgbSurface: '21, 18, 48',
+    glowBorder: 'rgba(34, 211, 238, 0.32)',
+    displayFont: '"JetBrains Mono", ui-monospace, monospace',
     pageBgCss:
       'linear-gradient(rgba(34, 211, 238, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(34, 211, 238, 0.03) 1px, transparent 1px), #0c0a1d',
     colors: {
@@ -651,8 +661,10 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     scene: 'vintage-paper',
     rgbPage: '244, 236, 216',
     rgbSurface: '251, 246, 233',
+    glowBorder: 'rgba(154, 52, 18, 0.28)',
+    displayFont: 'Georgia, "Palatino Linotype", "Book Antiqua", serif',
     pageBgCss:
-      'radial-gradient(circle at 80% 10%, rgba(180, 83, 9, 0.06), transparent 40%), #f4ecd8',
+      'radial-gradient(circle at 80% 10%, rgba(180, 83, 9, 0.08), transparent 45%), radial-gradient(circle at 20% 85%, rgba(120, 53, 15, 0.07), transparent 50%), #f0e4c8',
     colors: {
       bgPage: '#f4ecd8',
       bgSurface: '#fbf6e9',
@@ -700,6 +712,7 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     scene: 'midnight',
     rgbPage: '5, 8, 17',
     rgbSurface: '11, 16, 29',
+    glowBorder: 'rgba(96, 165, 250, 0.30)',
     colors: {
       bgPage: '#050811',
       bgSurface: '#0b101d',
@@ -747,6 +760,7 @@ export const THEME_PRESETS: ThemeDefinition[] = [
     scene: 'grid',
     rgbPage: '10, 16, 23',
     rgbSurface: '16, 25, 35',
+    glowBorder: 'rgba(56, 189, 248, 0.32)',
     pageBgCss:
       'linear-gradient(rgba(56, 189, 248, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.06) 1px, transparent 1px), #0a1017',
     colors: {
@@ -822,7 +836,7 @@ export function hasVisualBackdrop(theme: ThemeDefinition, customWallpaper?: stri
 
 export function getThemeCssVarEntries(
   theme: ThemeDefinition,
-  panelOpacity = 0.86,
+  panelOpacity = 0.64,
   hasBackdrop = false,
 ): Array<[string, string]> {
   const c = theme.colors;
@@ -830,7 +844,7 @@ export function getThemeCssVarEntries(
     ? `rgba(${theme.rgbSurface}, ${panelOpacity})`
     : c.bgSurface;
   const pageGlass = hasBackdrop
-    ? `rgba(${theme.rgbPage}, ${Math.min(1, panelOpacity + 0.04)})`
+    ? `rgba(${theme.rgbPage}, ${Math.min(1, panelOpacity + 0.06)})`
     : c.bgPage;
 
   return [
@@ -842,6 +856,8 @@ export function getThemeCssVarEntries(
     ['--cses-bg-hover', c.bgHover],
     ['--cses-border', c.border],
     ['--cses-border-subtle', c.borderSubtle],
+    ['--cses-glow-border', theme.glowBorder ?? c.borderSubtle],
+    ['--cses-display-font', theme.displayFont ?? 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'],
     ['--cses-text-primary', c.textPrimary],
     ['--cses-text-heading', c.textHeading],
     ['--cses-text-muted', c.textMuted],

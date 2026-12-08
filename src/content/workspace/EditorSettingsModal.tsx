@@ -162,7 +162,18 @@ export function EditorSettingsModal({
             {theme.scene !== 'none' && (
               <Sparkles className="h-3 w-3 shrink-0" style={{ color: theme.colors.accent }} />
             )}
-            <span className="truncate font-semibold text-[var(--cses-text-heading)]">{theme.name}</span>
+            {theme.displayFont ? (
+              <span
+                className="truncate font-semibold text-[var(--cses-text-heading)]"
+                style={{ fontFamily: theme.displayFont }}
+              >
+                {theme.name}
+              </span>
+            ) : (
+              <span className="truncate font-semibold text-[var(--cses-text-heading)]">
+                {theme.name}
+              </span>
+            )}
           </div>
           {active && (
             <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--cses-accent)] text-[var(--cses-accent-text)]">
@@ -172,17 +183,17 @@ export function EditorSettingsModal({
         </div>
 
         <div
-          className="relative mb-2 overflow-hidden rounded border px-2 py-1.5 font-mono text-[10px] leading-snug"
+          className="relative mb-2 overflow-hidden rounded border px-2.5 py-2 font-mono text-[10px] leading-snug"
           style={{
             background: theme.pageBgCss ?? theme.syntax.bg,
-            borderColor: theme.colors.border,
+            borderColor: theme.glowBorder ?? theme.colors.border,
             color: theme.colors.textPrimary,
           }}
         >
           {previewScene && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 opacity-60"
+              className="pointer-events-none absolute inset-0 opacity-80"
               dangerouslySetInnerHTML={{ __html: previewScene }}
             />
           )}
@@ -303,7 +314,7 @@ export function EditorSettingsModal({
                     </div>
                     <input
                       type="range"
-                      min={55}
+                      min={35}
                       max={100}
                       value={Math.round(preferences.editor.panelOpacity * 100)}
                       onChange={(e) => updateEditor({ panelOpacity: Number(e.target.value) / 100 })}

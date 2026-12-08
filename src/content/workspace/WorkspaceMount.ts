@@ -40,12 +40,12 @@ export function mountSplitWorkspace(
   const leftPane = document.createElement('div');
   leftPane.className = 'cses-enh-left-pane';
   let ratio = initialPreferences.workspace.splitRatio;
-  leftPane.style.cssText = `width:${ratio * 100}%;min-width:300px;overflow-y:auto;padding:12px 16px;`;
+  leftPane.style.cssText = `width:${ratio * 100}%;min-width:300px;overflow-y:auto;padding:14px 18px;`;
 
   const splitter = document.createElement('div');
   splitter.className = 'cses-enh-splitter';
   splitter.style.cssText =
-    'width:5px;cursor:col-resize;background:var(--cses-border, #d0d7de);flex-shrink:0;transition:background 0.15s ease;';
+    'width:6px;cursor:col-resize;background:var(--cses-border, #d0d7de);flex-shrink:0;transition:background 0.15s ease;';
 
   const rightPane = document.createElement('div');
   rightPane.className = 'cses-enh-right-pane';
