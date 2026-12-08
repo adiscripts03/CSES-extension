@@ -15,9 +15,8 @@ A local-first Chrome & Edge (Manifest V3) extension that turns [cses.fi](https:/
 - **Run & Submit:**
   - **Run:** Test your code against multiple test cases (`Case 1`, `Case 2`, `+` custom cases) with Input, Expected, Output, and runtime (`ms`) via Wandbox.
   - **Submit:** Submits directly through CSES's native authenticated submission form and redirects to your CSES result page.
-- **Templates, Saved Codes & Drafts:**
+- **Templates & Drafts:**
   - Per-language default templates with `$0` cursor placeholder (inserted only for new drafts).
-  - Named **Saved Codes** snippet manager (search, edit, insert, delete).
   - Automatic draft saving per problem in IndexedDB with 5-version rolling snapshots.
 - **Enhanced Problem Set:** Instant search by title/ID, clickable topic pills across all 18 CSES categories, status filters, sorting, and bookmarks.
 - **Productivity & Analytics:** Per-problem notes, bookmarks, local analytics dashboard, and full JSON export/import backup.
@@ -63,7 +62,7 @@ npm run build
   - Click **Copy** on any Example Input/Output block.
   - Click **Run** to test against sample or custom test cases (`+` to add cases).
   - Log in to `cses.fi` normally and click **Submit** to submit your code to CSES.
-  - Click the **Gear icon** in the editor toolbar to customize Appearance, Editor Settings, Shortcuts, Saved Codes, and `$0` Default Templates.
+  - Click the **Gear icon** in the editor toolbar to customize Appearance, Editor Settings, Shortcuts, and `$0` Default Templates.
 - **Popup & Dashboard:** Click the extension icon in your browser toolbar to toggle features quickly, open the **Analytics Dashboard**, or open **All Settings & Backup** to export/import your local data as JSON.
 
 ---

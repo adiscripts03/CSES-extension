@@ -1002,7 +1002,6 @@ export function WorkspaceApp({
         currentLanguage={selectedLang}
         onClose={() => setSettingsOpen(false)}
         onUpdatePreferences={handleUpdatePreferences}
-        onInsertSnippet={(code) => editorRef.current?.insertAtCursor(code)}
       />
     </div>
   );
