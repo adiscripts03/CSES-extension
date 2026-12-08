@@ -92,4 +92,22 @@ npm test       # Run Vitest unit tests (DOM parsers, submission bridge, analytic
 npm run build  # Typecheck (tsc --noEmit) and build production bundle to dist/
 ```
 
+---
+
+## Releasing a New Version
+
+Releases are automated via [`.github/workflows/release.yml`](.github/workflows/release.yml) whenever you publish a GitHub Release with a `vX.Y.Z` tag.
+
+1. **Update the extension version** in both `public/manifest.json` and `package.json` (e.g., `"0.1.0"` → `"1.0.1"`). The workflow will fail if `public/manifest.json` does not match the release tag.
+2. **Commit and push** your changes to `main`:
+   ```bash
+   git add public/manifest.json package.json
+   git commit -m "chore: bump version to v1.0.1"
+   git push
+   ```
+3. **Create a new GitHub Release** on GitHub (**Releases → Draft a new release**).
+4. **Create a matching version tag** such as `v1.0.1` (must match `vX.Y.Z`).
+5. **Publish the release.** GitHub Actions will automatically check out the tagged commit, run `npm ci`, `npm test`, and `npm run build`, verify `dist/manifest.json`, package `dist/` contents into `cses-enhanced-v1.0.1.zip`, and attach it to the release.
+6. **Verify and download:** Open the published release page on GitHub and confirm `cses-enhanced-v1.0.1.zip` appears under **Assets**. Users can download, unzip, and load that folder directly in `chrome://extensions` → **Load unpacked**.
+
 Architecture and design documentation is available in [`docs/`](./docs/).

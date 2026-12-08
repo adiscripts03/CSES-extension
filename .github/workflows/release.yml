@@ -1,0 +1,82 @@
+name: Release CSES Enhanced
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Validate release tag and manifest version
+        env:
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: |
+          if [[ ! "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Error: Release tag '$TAG_NAME' must match vX.Y.Z (e.g. v1.0.0)."
+            exit 1
+          fi
+
+          TAG_VERSION="${TAG_NAME#v}"
+          MANIFEST_VERSION=$(node -p "require('./public/manifest.json').version")
+          PKG_VERSION=$(node -p "require('./package.json').version")
+
+          echo "Tag version: $TAG_VERSION"
+          echo "manifest.json version: $MANIFEST_VERSION"
+          echo "package.json version: $PKG_VERSION"
+
+          if [[ "$MANIFEST_VERSION" != "$TAG_VERSION" ]]; then
+            echo "Error: public/manifest.json version ($MANIFEST_VERSION) does not match tag ($TAG_VERSION)."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Verify build artifacts
+        run: |
+          for file in dist/manifest.json dist/content.js dist/background.js dist/popup.html dist/options.html dist/dashboard.html; do
+            if [[ ! -f "$file" ]]; then
+              echo "Error: Required build file missing: $file"
+              exit 1
+            fi
+          done
+          if [[ ! -d "dist/assets" ]]; then
+            echo "Error: Required directory missing: dist/assets"
+            exit 1
+          fi
+
+      - name: Package extension ZIP
+        env:
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: |
+          ZIP_NAME="cses-enhanced-${TAG_NAME}.zip"
+          (cd dist && zip -r "../${ZIP_NAME}" .)
+          echo "ZIP_NAME=${ZIP_NAME}" >> "$GITHUB_ENV"
+          unzip -l "${ZIP_NAME}"
+
+      - name: Upload ZIP to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$TAG_NAME" "$ZIP_NAME"
