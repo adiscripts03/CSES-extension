@@ -1,64 +1,70 @@
 # CSES Enhanced
 
-A local-first Chrome / Edge (Manifest V3) browser extension that turns [cses.fi](https://cses.fi/) into a modern, LeetCode-style competitive programming workspace—without external accounts, subscriptions, or backend servers.
+A local-first Chrome & Edge (Manifest V3) extension that turns [cses.fi](https://cses.fi/) into a modern, LeetCode-style competitive programming workspace—without external accounts, subscriptions, or backend servers.
 
 ---
 
 ## Features
 
-- **LeetCode-Style UI (`leetcodeUi`):** Modern dark theme, card-style problem lists, constraint pills, `#ID` / Category / Acceptance % badges, and `← Prev` / `Next →` problem navigation.
-- **Split-Screen Workspace (`splitScreenWorkspace`):** Resizable problem statement on the left (preserving KaTeX math) and a full-height CodeMirror 6 editor aligned to the top-right, with Focus / Full-Screen mode.
-- **Integrated CodeMirror 6 Editor (`integratedEditor`):**
+- **LeetCode-Style UI:** Clean dark & light themes, card-style problem lists, constraint pills, `#ID` / Category / Acceptance % badges, and `← Prev` / `Next →` problem navigation.
+- **Split-Screen Workspace:** Resizable problem statement on the left (preserving KaTeX math) and a full-height CodeMirror 6 editor aligned to the top-right, with Focus / Full-Screen mode.
+- **Integrated CodeMirror 6 Editor:**
   - Syntax highlighting for C++ (default), Python, Java, Rust, and JavaScript.
   - Line numbers, bracket matching, auto-indentation, search/replace, undo/redo, and font-size selector.
   - Built-in **Stopwatch Timer** (click to start/pause, double-click to reset).
 - **Run & Submit:**
-  - **Run:** Test code against auto-extracted Sample Input or custom `stdin` via Wandbox (`wandbox.org`), with execution time (`ms`) and sample output comparison.
-  - **Submit:** Submits directly through CSES's native authenticated submission form (never reads passwords or cookies) and displays the result/verdict link.
+  - **Run:** Test your code against multiple test cases (`Case 1`, `Case 2`, `+` custom cases) with Input, Expected, Output, and runtime (`ms`) via Wandbox.
+  - **Submit:** Submits directly through CSES's native authenticated submission form and redirects to your CSES result page.
 - **Templates, Saved Codes & Drafts:**
   - Per-language default templates with `$0` cursor placeholder (inserted only for new drafts).
-  - Named **Saved Codes** snippet manager (search, edit, insert, delete with confirmation).
-  - Automatic debounced draft saving per problem in IndexedDB with 5-version rolling snapshots.
-- **Enhanced Problem Set (`enhancedProblemSet`):** Instant search by title/ID, clickable topic pills across all 18 CSES categories, status filters, sorting, and bookmarks.
-- **Productivity & Analytics:** Per-problem plain-text notes, bookmarks, local analytics dashboard, and full JSON export/import backup.
+  - Named **Saved Codes** snippet manager (search, edit, insert, delete).
+  - Automatic draft saving per problem in IndexedDB with 5-version rolling snapshots.
+- **Enhanced Problem Set:** Instant search by title/ID, clickable topic pills across all 18 CSES categories, status filters, sorting, and bookmarks.
+- **Productivity & Analytics:** Per-problem notes, bookmarks, local analytics dashboard, and full JSON export/import backup.
 - **Independent Feature Toggles:** Enable or disable any feature from the extension Popup or Settings page.
 
 ---
 
-## Installation (From GitHub)
+## Installation
 
-### Prerequisites
-- [Node.js](https://nodejs.org/) (v18+ recommended) and `npm`
-- Google Chrome or Microsoft Edge
+### Option 1: Download from GitHub Releases (Recommended)
 
-### 1. Clone & Build
+No coding tools required.
+
+1. Go to the [**Releases**](../../releases) page of this repository.
+2. Download the latest `cses-enhanced-vX.Y.Z.zip` file under **Assets**.
+3. Extract (unzip) the downloaded file to a folder on your computer.
+4. Open `chrome://extensions` in Chrome (or `edge://extensions` in Edge).
+5. Enable **Developer mode** (toggle in the top-right corner).
+6. Click **Load unpacked** and select the extracted folder.
+7. Visit [https://cses.fi/problemset/](https://cses.fi/problemset/) and start solving!
+
+### Option 2: Build from Source
+
+Requires [Node.js](https://nodejs.org/) (v18+) and `npm`.
+
 ```bash
 git clone https://github.com/<your-username>/<your-repo>.git
 cd <your-repo>
 npm install
 npm run build
 ```
-This compiles TypeScript and bundles the extension into the `dist/` directory.
 
-### 2. Load into Chrome / Edge
-1. Open `chrome://extensions` (or `edge://extensions`).
-2. Enable **Developer mode** (top-right toggle).
-3. Click **Load unpacked**.
-4. Select the **`dist/`** folder inside the cloned repository.
-5. Visit [https://cses.fi/problemset/](https://cses.fi/problemset/) and open any problem (e.g., `/problemset/task/1068`).
+1. Open `chrome://extensions` (or `edge://extensions`) and enable **Developer mode**.
+2. Click **Load unpacked** and select the generated **`dist/`** folder.
 
 ---
 
-## Usage Guide
+## How to Use
 
-- **Problem Set (`/problemset/`):** Use the **CSES Enhanced Problem Explorer** bar at the top to search by problem name/ID, click topic pills to filter by category, sort by accepted count or acceptance rate, and bookmark problems.
+- **Problem Set (`/problemset/`):** Use the **CSES Enhanced Problem Explorer** at the top to search by problem name or ID, click topic pills to filter by category, sort by accepted count or acceptance rate, and bookmark problems.
 - **Problem Workspace (`/problemset/task/{id}`):**
-  - Drag the vertical divider between the statement and editor to resize panels.
+  - Drag the vertical divider between the statement and editor to resize panels, or drag the horizontal divider above the Run panel to resize the test area.
   - Click **Copy** on any Example Input/Output block.
-  - Click **Run** to test against the sample input (or enter custom `stdin` in the **Run Output** drawer).
+  - Click **Run** to test against sample or custom test cases (`+` to add cases).
   - Log in to `cses.fi` normally and click **Submit** to submit your code to CSES.
   - Click the **Gear icon** in the editor toolbar to customize Appearance, Editor Settings, Shortcuts, Saved Codes, and `$0` Default Templates.
-- **Popup & Dashboard:** Click the extension icon in Chrome's toolbar to toggle features quickly, open the **Analytics Dashboard**, or open **All Settings & Backup** to export/import your local data as JSON.
+- **Popup & Dashboard:** Click the extension icon in your browser toolbar to toggle features quickly, open the **Analytics Dashboard**, or open **All Settings & Backup** to export/import your local data as JSON.
 
 ---
 
@@ -82,32 +88,3 @@ All shortcuts can be customized in **Editor Settings → Shortcuts**.
 - **Local-First Storage:** Drafts, notes, snippets, templates, bookmarks, and analytics stay on your device (`chrome.storage` and `IndexedDB`).
 - **Minimal Permissions:** Only `storage` permission and host access to `https://cses.fi/*` and `https://wandbox.org/*` (used only when you click **Run**).
 - **No Credential Collection:** Never requests `cookies` permission or intercepts CSES login credentials.
-
----
-
-## Development & Testing
-
-```bash
-npm test       # Run Vitest unit tests (DOM parsers, submission bridge, analytics)
-npm run build  # Typecheck (tsc --noEmit) and build production bundle to dist/
-```
-
----
-
-## Releasing a New Version
-
-Releases are automated via [`.github/workflows/release.yml`](.github/workflows/release.yml) whenever you publish a GitHub Release with a `vX.Y.Z` tag.
-
-1. **Update the extension version** in both `public/manifest.json` and `package.json` (e.g., `"0.1.0"` → `"1.0.1"`). The workflow will fail if `public/manifest.json` does not match the release tag.
-2. **Commit and push** your changes to `main`:
-   ```bash
-   git add public/manifest.json package.json
-   git commit -m "chore: bump version to v1.0.1"
-   git push
-   ```
-3. **Create a new GitHub Release** on GitHub (**Releases → Draft a new release**).
-4. **Create a matching version tag** such as `v1.0.1` (must match `vX.Y.Z`).
-5. **Publish the release.** GitHub Actions will automatically check out the tagged commit, run `npm ci`, `npm test`, and `npm run build`, verify `dist/manifest.json`, package `dist/` contents into `cses-enhanced-v1.0.1.zip`, and attach it to the release.
-6. **Verify and download:** Open the published release page on GitHub and confirm `cses-enhanced-v1.0.1.zip` appears under **Assets**. Users can download, unzip, and load that folder directly in `chrome://extensions` → **Load unpacked**.
-
-Architecture and design documentation is available in [`docs/`](./docs/).
