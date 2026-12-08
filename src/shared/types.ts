@@ -19,19 +19,10 @@ export type ThemeId =
   | 'sync'
   | 'dark'
   | 'light'
-  | 'dracula'
-  | 'tokyo-night'
-  | 'catppuccin-mocha'
-  | 'nord'
-  | 'gruvbox-dark'
   | 'web-crawler'
   | 'sakura-night'
-  | 'anime-train'
   | 'anime-cyber'
-  | 'vintage-paper'
-  | 'pixel-arcade'
-  | 'classic-midnight'
-  | 'grid';
+  | 'vintage-paper';
 
 export interface EditorSettings {
   defaultLanguage: string;

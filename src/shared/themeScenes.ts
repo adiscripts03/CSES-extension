@@ -17,22 +17,6 @@ export const SCENE_KEYFRAMES_CSS = `
   80% { opacity: 0.55; }
   100% { transform: translateY(120%); opacity: 0; }
 }
-@keyframes cses-twinkle {
-  0%, 100% { opacity: 0.25; transform: scale(0.9); }
-  50% { opacity: 0.9; transform: scale(1.15); }
-}
-@keyframes cses-streak {
-  0% { transform: translateX(110%); opacity: 0; }
-  20% { opacity: 0.55; }
-  80% { opacity: 0.45; }
-  100% { transform: translateX(-110%); opacity: 0; }
-}
-@keyframes cses-scan {
-  0% { transform: translateY(-10%); opacity: 0; }
-  15% { opacity: 0.45; }
-  85% { opacity: 0.45; }
-  100% { transform: translateY(110%); opacity: 0; }
-}
 .cses-scene-root[data-animate="false"] * {
   animation: none !important;
 }
@@ -134,45 +118,6 @@ export function getSceneSvgHtml(scene: ThemeSceneType): string {
       `;
     }
 
-    case 'anime-train': {
-      const streaks = [
-        ['74%', '0s', '4.2s', '#fbbf24'],
-        ['80%', '1.7s', '3.5s', '#60a5fa'],
-        ['86%', '0.9s', '5.1s', '#f472b6'],
-      ]
-        .map(
-          ([top, delay, dur, color]) =>
-            `<div style="position:absolute;top:${top};left:0;width:220px;height:2px;background:linear-gradient(90deg,transparent,${color},transparent);opacity:0.45;animation:cses-streak ${dur} linear ${delay} infinite"></div>`,
-        )
-        .join('');
-      return `
-        <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%">
-          <path d="M980,125 A46,46 0 1,0 1030,192 A36,36 0 1,1 980,125 Z" fill="#fde68a" opacity="0.72"/>
-          <g fill="#0c1020" opacity="0.82">
-            <rect x="40" y="540" width="90" height="260"/>
-            <rect x="150" y="480" width="110" height="320"/>
-            <rect x="290" y="560" width="80" height="240"/>
-            <rect x="400" y="445" width="130" height="355"/>
-            <rect x="570" y="520" width="95" height="280"/>
-            <rect x="700" y="460" width="120" height="340"/>
-            <rect x="850" y="510" width="110" height="290"/>
-            <rect x="990" y="470" width="140" height="330"/>
-          </g>
-          <g fill="#fbbf24" opacity="0.42">
-            <rect x="172" y="510" width="12" height="16"/>
-            <rect x="200" y="545" width="12" height="16"/>
-            <rect x="425" y="485" width="14" height="18"/>
-            <rect x="460" y="520" width="14" height="18"/>
-            <rect x="730" y="495" width="14" height="18"/>
-            <rect x="1025" y="510" width="14" height="18"/>
-          </g>
-          <rect x="0" y="0" width="1200" height="800" fill="none" stroke="rgba(12,15,28,0.6)" stroke-width="34"/>
-          <line x1="600" y1="0" x2="600" y2="800" stroke="rgba(12,15,28,0.45)" stroke-width="10"/>
-        </svg>
-        <div style="position:absolute;inset:0;overflow:hidden">${streaks}</div>
-      `;
-    }
-
     case 'anime-cyber': {
       const drops = [8, 16, 25, 34, 43, 52, 61, 70, 79, 88, 95]
         .map(
@@ -202,44 +147,6 @@ export function getSceneSvgHtml(scene: ThemeSceneType): string {
       `;
     }
 
-    case 'pixel-arcade': {
-      const stars = [
-        [10, 14, '0s'],
-        [22, 28, '1.1s'],
-        [37, 11, '0.4s'],
-        [54, 22, '1.8s'],
-        [69, 15, '0.8s'],
-        [83, 26, '1.5s'],
-        [91, 12, '2.1s'],
-      ]
-        .map(
-          ([x, y, delay]) =>
-            `<div style="position:absolute;left:${x}%;top:${y}%;width:4px;height:4px;background:#67e8f9;box-shadow:0 0 6px #22d3ee;animation:cses-twinkle 2.6s ease-in-out ${delay} infinite"></div>`,
-        )
-        .join('');
-      return `
-        <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;opacity:0.75">
-          <path d="M0,720 L120,720 L120,660 L220,660 L220,600 L340,600 L340,660 L460,660 L460,720 L620,720 L620,640 L740,640 L740,580 L880,580 L880,660 L1020,660 L1020,710 L1200,710 L1200,800 L0,800 Z" fill="#18133a"/>
-        </svg>
-        <div style="position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,0.025) 0px,rgba(255,255,255,0.025) 1px,transparent 1px,transparent 4px)"></div>
-        ${stars}
-      `;
-    }
-
-    case 'grid':
-      return `
-        <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;opacity:0.55">
-          <g stroke="#38bdf8" stroke-width="1.2" fill="none">
-            <path d="M36,56 L36,36 L56,36"/>
-            <path d="M1144,36 L1164,36 L1164,56"/>
-            <path d="M36,744 L36,764 L56,764"/>
-            <path d="M1144,764 L1164,764 L1164,744"/>
-            <circle cx="600" cy="400" r="140" stroke-dasharray="6 8" opacity="0.35"/>
-          </g>
-        </svg>
-        <div style="position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(56,189,248,0.35),transparent);animation:cses-scan 9s linear infinite"></div>
-      `;
-
     case 'vintage-paper':
       return `
         <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%">
@@ -263,23 +170,6 @@ export function getSceneSvgHtml(scene: ThemeSceneType): string {
           </g>
         </svg>
       `;
-
-    case 'midnight': {
-      const stars = [
-        [14, 18, '0s'],
-        [29, 42, '1.4s'],
-        [48, 16, '0.7s'],
-        [63, 35, '2.1s'],
-        [77, 19, '0.3s'],
-        [88, 48, '1.7s'],
-      ]
-        .map(
-          ([x, y, delay]) =>
-            `<div style="position:absolute;left:${x}%;top:${y}%;width:3px;height:3px;border-radius:9999px;background:#93c5fd;box-shadow:0 0 8px #60a5fa;animation:cses-twinkle 3.6s ease-in-out ${delay} infinite"></div>`,
-        )
-        .join('');
-      return stars;
-    }
 
     default:
       return '';

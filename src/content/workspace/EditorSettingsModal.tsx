@@ -138,9 +138,8 @@ export function EditorSettingsModal({
   };
 
   const themeGroups: Array<{ category: ThemeCategory; title: string }> = [
-    { category: 'world', title: 'Anime & Dynamic Worlds' },
-    { category: 'dev', title: 'Developer Themes' },
-    { category: 'default', title: 'Default' },
+    { category: 'world', title: 'Theme Studio Worlds' },
+    { category: 'default', title: 'Classic' },
   ];
 
   const renderThemeCard = (theme: ThemeDefinition) => {

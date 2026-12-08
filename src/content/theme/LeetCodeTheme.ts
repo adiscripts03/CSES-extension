@@ -21,10 +21,6 @@ function buildThemeCss(
   const c = theme.colors;
   const backdrop = hasVisualBackdrop(theme, customWallpaper);
   const pageBg = theme.pageBgCss ?? c.bgPage;
-  const bgSize =
-    theme.id === 'grid' || theme.id === 'pixel-arcade'
-      ? 'background-size: 24px 24px, 24px 24px, auto !important;'
-      : '';
   const surfaceBg = backdrop ? `rgba(${theme.rgbSurface}, ${panelOpacity})` : c.bgSurface;
   const glass = backdrop ? 'backdrop-filter: blur(12px) saturate(130%) !important;' : '';
   const glowBorder = theme.glowBorder ?? c.border;
@@ -38,7 +34,6 @@ function buildThemeCss(
 
   html, body {
     background: ${pageBg} !important;
-    ${bgSize}
     color: ${c.textPrimary} !important;
     font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
   }

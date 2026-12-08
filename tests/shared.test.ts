@@ -77,16 +77,17 @@ describe('Shared utilities', () => {
 
   it('validates and resolves Theme Studio presets cleanly', () => {
     expect(ALL_THEME_IDS).toContain('sync');
-    expect(THEME_PRESETS.length).toBeGreaterThanOrEqual(15);
-    expect(isValidThemeId('dracula')).toBe(true);
+    expect(THEME_PRESETS.length).toBe(6);
     expect(isValidThemeId('web-crawler')).toBe(true);
+    expect(isValidThemeId('sakura-night')).toBe(true);
     expect(isValidThemeId('anime-cyber')).toBe(true);
+    expect(isValidThemeId('vintage-paper')).toBe(true);
     expect(isValidThemeId('nonexistent')).toBe(false);
 
     const prefs = sanitizePreferences({
-      editor: { theme: 'tokyo-night', panelOpacity: 0.2, themeAnimations: false },
+      editor: { theme: 'sakura-night', panelOpacity: 0.2, themeAnimations: false },
     });
-    expect(prefs.editor.theme).toBe('tokyo-night');
+    expect(prefs.editor.theme).toBe('sakura-night');
     expect(prefs.editor.panelOpacity).toBe(0.35);
     expect(prefs.editor.themeAnimations).toBe(false);
 
@@ -98,7 +99,7 @@ describe('Shared utilities', () => {
     expect(hasVisualBackdrop(crawler)).toBe(true);
     expect(buildSceneBackdropHtml(crawler.scene, true)).toContain('svg');
 
-    const vars = getThemeCssVarEntries(resolveTheme('grid', true), 0.85, true);
+    const vars = getThemeCssVarEntries(resolveTheme('anime-cyber', true), 0.64, true);
     expect(vars.some(([k]) => k === '--cses-bg-surface-glass')).toBe(true);
   });
 });
