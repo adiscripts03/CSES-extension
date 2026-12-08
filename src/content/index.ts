@@ -156,16 +156,14 @@ async function init(): Promise<void> {
     const pidMatch = taskLink?.getAttribute('href')?.match(/\/task\/(\d+)/);
     if (pidMatch) {
       const parsed = parseVerdictFromResultHtml(document.body.innerText || document.body.textContent || '');
-      if (!parsed.pending && parsed.verdict !== 'UNKNOWN') {
-        await saveSubmission({
-          id: subId,
-          problemId: Number(pidMatch[1]),
-          language: 'CSES',
-          verdict: parsed.verdict,
-          submittedAt: Date.now(),
-          source: 'cses_dom_observed',
-        });
-      }
+      await saveSubmission({
+        id: subId,
+        problemId: Number(pidMatch[1]),
+        language: 'CSES',
+        verdict: parsed.verdict,
+        submittedAt: Date.now(),
+        source: 'cses_dom_observed',
+      });
     }
     return;
   }

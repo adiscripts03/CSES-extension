@@ -1,10 +1,58 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import {
+  Bookmark,
+  CheckCircle2,
+  Code2,
+  ExternalLink,
+  Flame,
+  Send,
+  Target,
+  Trophy,
+} from 'lucide-react';
 import '../styles/extension.css';
 import { computeAnalytics, type AnalyticsSummary } from '../shared/analytics';
 import { getAllNotes, getAllSubmissions } from '../shared/idb';
 import { loadAuthState, loadBookmarksMap, loadCatalog, loadProfileStats, loadProgressMap } from '../shared/storage';
 import type { AuthState, BookmarkRecord, CsesProfileStats, ProblemCatalog, ProblemNote } from '../shared/types';
+
+function ProgressRing({ solved, total }: { solved: number; total: number }) {
+  const pct = total > 0 ? (solved / total) * 100 : 0;
+  const r = 36;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (pct / 100) * circ;
+
+  return (
+    <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
+      <svg className="h-24 w-24 -rotate-90" viewBox="0 0 88 88">
+        <circle
+          cx="44"
+          cy="44"
+          r={r}
+          fill="none"
+          stroke="#21262d"
+          strokeWidth="7"
+        />
+        <circle
+          cx="44"
+          cy="44"
+          r={r}
+          fill="none"
+          stroke="#3fb950"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
+          className="transition-all duration-700 ease-out"
+        />
+      </svg>
+      <div className="absolute text-center">
+        <div className="text-base font-bold text-white">{pct.toFixed(1)}%</div>
+        <div className="text-[10px] text-[#8b949e]">Complete</div>
+      </div>
+    </div>
+  );
+}
 
 function DashboardApp() {
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
@@ -17,6 +65,7 @@ function DashboardApp() {
     username: null,
     checkedAt: 0,
   });
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -39,39 +88,69 @@ function DashboardApp() {
       setNotes(noteMap);
 
       setSummary(computeAnalytics(cat, prog, subs));
+      requestAnimationFrame(() => setMounted(true));
     })();
   }, []);
 
   if (!summary) {
-    return <div className="p-8 text-sm text-[#8b949e]">Loading analytics...</div>;
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-[#8b949e]">
+        Loading analytics...
+      </div>
+    );
   }
 
   const bookmarkedList = Object.values(bookmarks).filter((b) => b.bookmarked);
   const problemLookup = new Map((catalog?.problems ?? []).map((p) => [p.id, p]));
 
   return (
-    <div className="mx-auto max-w-5xl p-8 text-sm">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#262b36] pb-4">
-        <div>
-          <h1 className="text-xl font-semibold text-white">CSES Enhanced — Analytics Dashboard</h1>
-          <p className="text-xs text-[#8b949e]">
-            Local-first progress & extension-observed submission metrics.
-          </p>
+    <div
+      className={`mx-auto max-w-6xl px-6 py-8 text-sm transition-all duration-500 ${
+        mounted ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
+      }`}
+    >
+      <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[#262b36] pb-5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3fb950]/30 bg-[#3fb950]/10 text-[#3fb950]">
+            <Trophy className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-white">
+              CSES Enhanced Analytics
+            </h1>
+            <p className="text-xs text-[#8b949e]">
+              {auth.isAuthenticated
+                ? `Synced with ${auth.username} · Local-first progress`
+                : 'Local-first progress & extension-observed metrics'}
+            </p>
+          </div>
         </div>
-        {!auth.isAuthenticated && (
+
+        <div className="flex items-center gap-2">
           <a
-            href="https://cses.fi/login"
+            href="https://cses.fi/problemset/"
             target="_blank"
             rel="noreferrer"
-            className="rounded bg-[#21262d] px-3 py-1.5 text-xs text-[#58a6ff] hover:bg-[#30363d]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#262b36] bg-[#161922] px-3 py-1.5 text-xs font-medium text-[#e6edf3] transition hover:border-[#30363d] hover:bg-[#21262d]"
           >
-            Sign in on cses.fi to sync solved status
+            Open Problem Set
+            <ExternalLink className="h-3.5 w-3.5 text-[#8b949e]" />
           </a>
-        )}
-      </div>
+          {!auth.isAuthenticated && (
+            <a
+              href="https://cses.fi/login"
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-lg bg-[#238636] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#2ea043]"
+            >
+              Sign in on CSES
+            </a>
+          )}
+        </div>
+      </header>
 
       {!catalog && (
-        <div className="mb-6 rounded-lg border border-[#d29922]/40 bg-[#d29922]/10 p-4 text-xs text-[#d29922]">
+        <div className="mb-6 rounded-xl border border-[#d29922]/40 bg-[#d29922]/10 p-4 text-xs text-[#d29922]">
           Visit{' '}
           <a href="https://cses.fi/problemset/" target="_blank" rel="noreferrer" className="underline">
             cses.fi/problemset/
@@ -80,44 +159,74 @@ function DashboardApp() {
         </div>
       )}
 
-      <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="rounded-lg border border-[#262b36] bg-[#161922] p-4">
-          <div className="text-xs text-[#8b949e]">Solved</div>
-          <div className="mt-1 text-2xl font-bold text-[#3fb950]">
-            {auth.isAuthenticated ? summary.solvedCount : 'Unknown'}
+      {/* Top Hero Row */}
+      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-5">
+        <div className="flex items-center gap-4 rounded-xl border border-[#262b36] bg-gradient-to-br from-[#161922] to-[#0f1117] p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[#30363d] md:col-span-2">
+          <ProgressRing
+            solved={auth.isAuthenticated ? summary.solvedCount : 0}
+            total={summary.totalProblems}
+          />
+          <div>
+            <div className="flex items-center gap-1.5 text-xs font-medium text-[#8b949e]">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#3fb950]" />
+              Problems Solved
+            </div>
+            <div className="mt-1 text-3xl font-bold tracking-tight text-white">
+              {auth.isAuthenticated ? summary.solvedCount : '—'}
+              <span className="ml-1.5 text-sm font-normal text-[#8b949e]">
+                / {summary.totalProblems}
+              </span>
+            </div>
+            <div className="mt-1 text-[11px] text-[#8b949e]">
+              {auth.isAuthenticated ? 'Synced from CSES' : 'Sign in to sync'}
+            </div>
           </div>
-          <div className="text-[11px] text-[#8b949e]">of {summary.totalProblems} tasks</div>
         </div>
-        <div className="rounded-lg border border-[#262b36] bg-[#161922] p-4">
-          <div className="text-xs text-[#8b949e]">Attempted</div>
-          <div className="mt-1 text-2xl font-bold text-[#d29922]">
-            {auth.isAuthenticated ? summary.attemptedCount : 'Unknown'}
+
+        <div className="rounded-xl border border-[#262b36] bg-[#161922] p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[#30363d]">
+          <div className="flex items-center justify-between text-xs text-[#8b949e]">
+            <span>Attempted</span>
+            <Target className="h-4 w-4 text-[#d29922]" />
           </div>
+          <div className="mt-2 text-2xl font-bold text-[#d29922]">
+            {auth.isAuthenticated ? summary.attemptedCount : '—'}
+          </div>
+          <div className="mt-1 text-[11px] text-[#8b949e]">Unsolved with attempts</div>
         </div>
-        <div className="rounded-lg border border-[#262b36] bg-[#161922] p-4">
-          <div className="text-xs text-[#8b949e]">CSES Submissions</div>
-          <div className="mt-1 text-2xl font-bold text-white">
+
+        <div className="rounded-xl border border-[#262b36] bg-[#161922] p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[#30363d]">
+          <div className="flex items-center justify-between text-xs text-[#8b949e]">
+            <span>CSES Submissions</span>
+            <Send className="h-4 w-4 text-[#58a6ff]" />
+          </div>
+          <div className="mt-2 text-2xl font-bold text-white">
             {profileStats ? profileStats.submissionCount : summary.observedSubmissions}
           </div>
-          <div className="text-[11px] text-[#8b949e]">
-            {profileStats
-              ? `${summary.observedSubmissions} observed via extension`
-              : `${summary.observedAccepted} accepted (extension-observed)`}
+          <div className="mt-1 text-[11px] text-[#8b949e]">
+            {summary.observedSubmissions} observed by extension
           </div>
         </div>
-        <div className="rounded-lg border border-[#262b36] bg-[#161922] p-4">
-          <div className="text-xs text-[#8b949e]">Observed Streak</div>
-          <div className="mt-1 text-2xl font-bold text-white">{summary.currentStreakDays}d</div>
-          <div className="text-[11px] text-[#8b949e]">Longest: {summary.longestStreakDays}d</div>
+
+        <div className="rounded-xl border border-[#262b36] bg-[#161922] p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[#30363d]">
+          <div className="flex items-center justify-between text-xs text-[#8b949e]">
+            <span>Observed Streak</span>
+            <Flame className="h-4 w-4 text-[#f85149]" />
+          </div>
+          <div className="mt-2 text-2xl font-bold text-white">{summary.currentStreakDays}d</div>
+          <div className="mt-1 text-[11px] text-[#8b949e]">
+            Longest: {summary.longestStreakDays}d
+          </div>
         </div>
       </div>
 
+      {/* Language Breakdown */}
       {profileStats && profileStats.languages.length > 0 && (
-        <section className="mb-8 rounded-lg border border-[#262b36] bg-[#161922] p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#8b949e]">
-              CSES Language Breakdown ({profileStats.username})
-            </h2>
+        <section className="mb-6 rounded-xl border border-[#262b36] bg-[#161922] p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#8b949e]">
+              <Code2 className="h-4 w-4 text-[#58a6ff]" />
+              Language Breakdown ({profileStats.username})
+            </div>
             {profileStats.lastSubmission && (
               <span className="text-[11px] text-[#8b949e]">
                 Last submission: {profileStats.lastSubmission}
@@ -128,9 +237,9 @@ function DashboardApp() {
             {profileStats.languages.map((l) => (
               <div
                 key={l.language}
-                className="rounded border border-[#262b36] bg-[#0f1117] px-3 py-1.5"
+                className="rounded-lg border border-[#262b36] bg-[#0f1117] px-3 py-1.5 transition hover:border-[#30363d]"
               >
-                <span className="font-medium text-white">{l.language}</span>{' '}
+                <span className="font-semibold text-white">{l.language}</span>{' '}
                 <span className="text-[#8b949e]">
                   {l.count} ({l.share})
                 </span>
@@ -140,24 +249,28 @@ function DashboardApp() {
         </section>
       )}
 
-      <section className="mb-8 rounded-lg border border-[#262b36] bg-[#161922] p-4">
+      {/* Topic-Wise Completion 2-Column Grid */}
+      <section className="mb-6 rounded-xl border border-[#262b36] bg-[#161922] p-5">
         <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-[#8b949e]">
           Topic-Wise Completion
         </h2>
-        <div className="space-y-2.5">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           {summary.topicCompletion.map((t) => {
             const pct = t.total > 0 ? Math.round((t.solved / t.total) * 100) : 0;
             return (
-              <div key={t.categoryId}>
-                <div className="mb-1 flex justify-between text-xs">
-                  <span>{t.categoryName}</span>
-                  <span className="text-[#8b949e]">
-                    {auth.isAuthenticated ? `${t.solved} / ${t.total} (${pct}%)` : `${t.total} tasks`}
+              <div
+                key={t.categoryId}
+                className="rounded-lg border border-[#21262d] bg-[#0f1117] p-3 transition hover:border-[#30363d]"
+              >
+                <div className="mb-2 flex items-center justify-between text-xs">
+                  <span className="font-medium text-[#e6edf3]">{t.categoryName}</span>
+                  <span className="font-mono text-[11px] text-[#8b949e]">
+                    {auth.isAuthenticated ? `${t.solved}/${t.total} (${pct}%)` : `${t.total} tasks`}
                   </span>
                 </div>
-                <div className="h-2 overflow-hidden rounded bg-[#0f1117]">
+                <div className="h-2 overflow-hidden rounded-full bg-[#21262d]">
                   <div
-                    className="h-full bg-[#3fb950]"
+                    className="h-full rounded-full bg-gradient-to-r from-[#238636] to-[#3fb950] transition-all duration-700 ease-out"
                     style={{ width: `${auth.isAuthenticated ? pct : 0}%` }}
                   />
                 </div>
@@ -170,10 +283,12 @@ function DashboardApp() {
         </div>
       </section>
 
-      <section className="rounded-lg border border-[#262b36] bg-[#161922] p-4">
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-[#8b949e]">
+      {/* Bookmarked Problems */}
+      <section className="rounded-xl border border-[#262b36] bg-[#161922] p-5">
+        <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#8b949e]">
+          <Bookmark className="h-4 w-4 text-[#d29922]" />
           Bookmarked Problems ({bookmarkedList.length})
-        </h2>
+        </div>
         <div className="space-y-2 text-xs">
           {bookmarkedList.map((b) => {
             const prob = problemLookup.get(b.problemId);
@@ -181,7 +296,7 @@ function DashboardApp() {
             return (
               <div
                 key={b.problemId}
-                className="flex items-start justify-between rounded border border-[#262b36] bg-[#0f1117] p-3"
+                className="flex items-start justify-between rounded-lg border border-[#21262d] bg-[#0f1117] p-3 transition hover:border-[#30363d]"
               >
                 <div>
                   <a
@@ -196,7 +311,7 @@ function DashboardApp() {
                     <p className="mt-1 whitespace-pre-wrap text-[#8b949e]">{note.content}</p>
                   )}
                 </div>
-                <span className="text-[11px] text-[#8b949e]">#{b.problemId}</span>
+                <span className="font-mono text-[11px] text-[#8b949e]">#{b.problemId}</span>
               </div>
             );
           })}
