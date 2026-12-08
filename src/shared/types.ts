@@ -15,9 +15,24 @@ export interface FeatureToggles {
   focusMode: boolean;
 }
 
+export type ThemeId =
+  | 'sync'
+  | 'dark'
+  | 'light'
+  | 'dracula'
+  | 'tokyo-night'
+  | 'catppuccin-mocha'
+  | 'nord'
+  | 'gruvbox-dark'
+  | 'sakura-night'
+  | 'vintage-paper'
+  | 'pixel-arcade'
+  | 'classic-midnight'
+  | 'grid';
+
 export interface EditorSettings {
   defaultLanguage: string;
-  theme: 'sync' | 'dark' | 'light';
+  theme: ThemeId;
   fontFamily: string;
   fontSizePx: number;
   lineHeight: number;

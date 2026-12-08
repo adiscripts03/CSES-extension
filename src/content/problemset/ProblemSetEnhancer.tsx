@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Bookmark, Search } from 'lucide-react';
 import shadowCss from '../../styles/shadow.css?inline';
+import { PREFERENCES_STORAGE_KEY, sanitizePreferences } from '../../shared/preferences';
 import { saveBookmark } from '../../shared/storage';
+import { getCsesDarkState, getThemeInlineStyle, resolveTheme } from '../../shared/themes';
 import type {
   AuthState,
   BookmarkRecord,
@@ -32,26 +34,27 @@ function ProblemSetBar({
   const [statusFilter, setStatusFilter] = useState<'all' | ProblemStatus | 'bookmarked'>('all');
   const [sortBy, setSortBy] = useState<'default' | 'accepted' | 'rate'>('default');
   const [bookmarks, setBookmarks] = useState(initialBookmarks);
-  const [isDark, setIsDark] = useState<boolean>(() => {
-    try {
-      const el = document.getElementById('darkmode-enabled');
-      return el ? Boolean(JSON.parse(el.textContent || 'false')) : false;
-    } catch {
-      return false;
-    }
-  });
+  const [csesDark, setCsesDark] = useState<boolean>(getCsesDarkState);
+  const [themeId, setThemeId] = useState(preferences.editor.theme);
 
   useEffect(() => {
-    const onTheme = () => {
-      try {
-        const el = document.getElementById('darkmode-enabled');
-        setIsDark(el ? Boolean(JSON.parse(el.textContent || 'false')) : false);
-      } catch {
-        setIsDark(false);
-      }
-    };
+    const onTheme = () => setCsesDark(getCsesDarkState());
     document.addEventListener('theme-changed', onTheme);
     return () => document.removeEventListener('theme-changed', onTheme);
+  }, []);
+
+  useEffect(() => {
+    const onStorageChange = (
+      changes: Record<string, chrome.storage.StorageChange>,
+      area: string,
+    ) => {
+      if (area === 'sync' && changes[PREFERENCES_STORAGE_KEY]) {
+        const next = sanitizePreferences(changes[PREFERENCES_STORAGE_KEY].newValue);
+        setThemeId(next.editor.theme);
+      }
+    };
+    chrome.storage?.onChanged?.addListener(onStorageChange);
+    return () => chrome.storage?.onChanged?.removeListener(onStorageChange);
   }, []);
 
   const filteredProblems = useMemo(() => {
@@ -96,26 +99,20 @@ function ProblemSetBar({
     [progressMap],
   );
 
-  const ui = isDark
-    ? {
-        card: 'border-[#262b36] bg-[#161922] text-[#e6edf3]',
-        input: 'border-[#262b36] bg-[#0f1117] text-[#e6edf3]',
-        pillIdle: 'bg-[#21262d] text-[#8b949e] hover:text-white',
-        rowHover: 'hover:bg-[#161922]',
-        link: 'text-[#e6edf3] hover:text-[#58a6ff]',
-        muted: 'text-[#8b949e]',
-      }
-    : {
-        card: 'border-[#d0d7de] bg-white text-[#1f2328]',
-        input: 'border-[#d0d7de] bg-[#f6f8fa] text-[#1f2328]',
-        pillIdle: 'bg-[#eaeef2] text-[#57606a] hover:text-[#1f2328]',
-        rowHover: 'hover:bg-[#eaeef2]',
-        link: 'text-[#1f2328] hover:text-[#0969da]',
-        muted: 'text-[#57606a]',
-      };
+  const activeTheme = resolveTheme(themeId, csesDark);
+  const themeStyle = getThemeInlineStyle(activeTheme);
+
+  const ui = {
+    card: 'border-[var(--cses-border)] bg-[var(--cses-bg-surface)] text-[var(--cses-text-primary)]',
+    input: 'border-[var(--cses-border)] bg-[var(--cses-bg-page)] text-[var(--cses-text-primary)]',
+    pillIdle: 'bg-[var(--cses-bg-muted)] text-[var(--cses-text-muted)] hover:text-[var(--cses-text-heading)]',
+    rowHover: 'hover:bg-[var(--cses-bg-hover)]',
+    link: 'text-[var(--cses-text-primary)] hover:text-[var(--cses-link-hover)]',
+    muted: 'text-[var(--cses-text-muted)]',
+  };
 
   return (
-    <div className={`mb-4 rounded-lg border p-4 text-xs ${ui.card}`}>
+    <div style={themeStyle} className={`mb-4 rounded-lg border p-4 text-xs ${ui.card}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="text-sm font-semibold">CSES Enhanced Problem Explorer</span>
@@ -125,7 +122,7 @@ function ProblemSetBar({
           </span>
         </div>
         {!authState.isAuthenticated && (
-          <a href="/login" className={`rounded px-2.5 py-1 text-[#0969da] ${ui.pillIdle}`}>
+          <a href="/login" className={`rounded px-2.5 py-1 text-[var(--cses-link-hover)] ${ui.pillIdle}`}>
             Sign in on CSES
           </a>
         )}
@@ -137,7 +134,7 @@ function ProblemSetBar({
             type="button"
             onClick={() => setCategoryId('all')}
             className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-              categoryId === 'all' ? 'bg-[#238636] text-white' : ui.pillIdle
+              categoryId === 'all' ? 'bg-[var(--cses-accent)] text-[var(--cses-accent-text)]' : ui.pillIdle
             }`}
           >
             All ({catalog.problems.length})
@@ -148,7 +145,7 @@ function ProblemSetBar({
               type="button"
               onClick={() => setCategoryId(categoryId === c.id ? 'all' : c.id)}
               className={`rounded-full px-2.5 py-1 text-[11px] transition ${
-                categoryId === c.id ? 'bg-[#1f6feb] text-white' : ui.pillIdle
+                categoryId === c.id ? 'bg-[var(--cses-link-hover)] text-[var(--cses-accent-text)]' : ui.pillIdle
               }`}
             >
               {c.name} <span className="opacity-70">{c.problemIds.length}</span>
@@ -222,12 +219,12 @@ function ProblemSetBar({
                   <span
                     className={`inline-block h-2 w-2 rounded-full ${
                       st === 'solved'
-                        ? 'bg-[#3fb950]'
+                        ? 'bg-[var(--cses-success)]'
                         : st === 'attempted'
-                          ? 'bg-[#d29922]'
+                          ? 'bg-[var(--cses-warning)]'
                           : st === 'unsolved'
-                            ? 'bg-[#8b949e]'
-                            : 'bg-[#30363d]'
+                            ? 'bg-[var(--cses-text-muted)]'
+                            : 'bg-[var(--cses-border-subtle)]'
                     }`}
                     title={`Status: ${st}`}
                   />
@@ -245,7 +242,7 @@ function ProblemSetBar({
                     <button
                       type="button"
                       onClick={() => toggleBookmark(p.id)}
-                      className={isBm ? 'text-[#d29922]' : `${ui.muted}`}
+                      className={isBm ? 'text-[var(--cses-warning)]' : `${ui.muted}`}
                     >
                       <Bookmark className="h-3.5 w-3.5" fill={isBm ? 'currentColor' : 'none'} />
                     </button>

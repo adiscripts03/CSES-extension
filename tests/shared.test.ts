@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { computeAnalytics, computeStreaks } from '../src/shared/analytics';
 import { DEFAULT_PREFERENCES, sanitizePreferences } from '../src/shared/preferences';
 import { resolveTemplateCursor } from '../src/shared/templateUtils';
+import {
+  ALL_THEME_IDS,
+  THEME_PRESETS,
+  getThemeCssVarEntries,
+  isValidThemeId,
+  resolveTheme,
+} from '../src/shared/themes';
 import type { ProblemCatalog } from '../src/shared/types';
 
 describe('Shared utilities', () => {
@@ -64,5 +71,23 @@ describe('Shared utilities', () => {
     expect(summary.unknownCount).toBe(1);
     expect(summary.observedSubmissions).toBe(1);
     expect(summary.observedAccepted).toBe(1);
+  });
+
+  it('validates and resolves Theme Studio presets cleanly', () => {
+    expect(ALL_THEME_IDS).toContain('sync');
+    expect(THEME_PRESETS.length).toBeGreaterThanOrEqual(12);
+    expect(isValidThemeId('dracula')).toBe(true);
+    expect(isValidThemeId('sakura-night')).toBe(true);
+    expect(isValidThemeId('nonexistent')).toBe(false);
+
+    const prefs = sanitizePreferences({ editor: { theme: 'tokyo-night' } });
+    expect(prefs.editor.theme).toBe('tokyo-night');
+
+    expect(resolveTheme('sync', true).id).toBe('dark');
+    expect(resolveTheme('sync', false).id).toBe('light');
+    expect(resolveTheme('vintage-paper', true).isDark).toBe(false);
+
+    const vars = getThemeCssVarEntries(resolveTheme('grid', true));
+    expect(vars.some(([k]) => k === '--cses-bg-page')).toBe(true);
   });
 });
