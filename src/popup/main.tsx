@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../styles/extension.css';
 import { savePreferences } from '../shared/preferences';
+import { loadAutoLoginState } from '../shared/credentials';
 import { loadAuthState } from '../shared/storage';
 import { ThemeSceneLayer } from '../shared/ThemeSceneLayer';
 import { THEME_PRESETS } from '../shared/themes';
@@ -15,9 +16,11 @@ function PopupApp() {
     username: null,
     checkedAt: 0,
   });
+  const [autoLoginError, setAutoLoginError] = useState<string | null>(null);
 
   useEffect(() => {
     loadAuthState().then(setAuth);
+    loadAutoLoginState().then((st) => setAutoLoginError(st.lastError));
   }, []);
 
   const toggleFeature = async (key: keyof FeatureToggles) => {
@@ -69,6 +72,12 @@ function PopupApp() {
           }`}
         />
       </div>
+
+      {!auth.isAuthenticated && autoLoginError && (
+        <div className="mb-3 rounded border border-[var(--cses-danger)] bg-[var(--cses-danger-bg)] px-2.5 py-1.5 text-[11px] text-[var(--cses-danger)]">
+          Auto-login error: {autoLoginError}
+        </div>
+      )}
 
       <div className="mb-4 grid grid-cols-2 gap-2">
         <button

@@ -14,10 +14,90 @@ import {
   upsertProgressRecords,
 } from '../shared/storage';
 import { mountProblemSetEnhancer } from './problemset/ProblemSetEnhancer';
-import { parseVerdictFromResultHtml } from './submission/SubmissionBridge';
+import {
+  parseVerdictFromResultHtml,
+  requestAutoLogin,
+} from './submission/SubmissionBridge';
 import { injectLeetCodeTheme } from './theme/LeetCodeTheme';
 import { injectSampleCopyButtons } from './workspace/SampleCopy';
 import { mountSplitWorkspace } from './workspace/WorkspaceMount';
+import type { AutoLoginResult, Preferences } from '../shared/types';
+
+const AUTH_EXEMPT_PATHS = ['/login', '/logout', '/register', '/reset'];
+
+function isAuthExemptPath(pathname: string): boolean {
+  return AUTH_EXEMPT_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+function updateHeaderAccountDom(username: string | null, profileUrl: string | null | undefined): void {
+  if (!username) return;
+  const accountLink = document.querySelector<HTMLAnchorElement>('.header .controls a.account');
+  if (!accountLink) return;
+  accountLink.textContent = username;
+  if (profileUrl && profileUrl.startsWith('/user/')) {
+    accountLink.setAttribute('href', profileUrl);
+  }
+}
+
+function showAutoLoginErrorBanner(errorMessage: string): void {
+  const container = document.querySelector('.content') ?? document.body;
+  if (!container || document.getElementById('cses-enh-autologin-error')) return;
+
+  const banner = document.createElement('div');
+  banner.id = 'cses-enh-autologin-error';
+  banner.style.cssText =
+    'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;margin-bottom:12px;border-radius:6px;border:1px solid #f85149;background:rgba(248,81,73,0.12);color:#f85149;font-size:12px;';
+
+  const msgSpan = document.createElement('span');
+  msgSpan.textContent = `Auto-login failed: ${errorMessage}`;
+  banner.appendChild(msgSpan);
+
+  const actions = document.createElement('div');
+  actions.style.cssText = 'display:flex;align-items:center;gap:10px;';
+
+  const loginLink = document.createElement('a');
+  loginLink.href = '/login';
+  loginLink.textContent = 'Sign in manually';
+  loginLink.style.cssText = 'color:inherit;text-decoration:underline;';
+  actions.appendChild(loginLink);
+
+  const settingsBtn = document.createElement('button');
+  settingsBtn.type = 'button';
+  settingsBtn.textContent = 'Settings';
+  settingsBtn.style.cssText =
+    'background:none;border:none;color:inherit;text-decoration:underline;cursor:pointer;padding:0;font:inherit;';
+  settingsBtn.addEventListener('click', () => {
+    chrome.runtime?.sendMessage?.({ type: 'OPEN_OPTIONS' });
+  });
+  actions.appendChild(settingsBtn);
+
+  const dismissBtn = document.createElement('button');
+  dismissBtn.type = 'button';
+  dismissBtn.textContent = '×';
+  dismissBtn.setAttribute('aria-label', 'Dismiss auto-login error');
+  dismissBtn.style.cssText =
+    'background:none;border:none;color:inherit;cursor:pointer;padding:0 4px;font-size:14px;line-height:1;';
+  dismissBtn.addEventListener('click', () => banner.remove());
+  actions.appendChild(dismissBtn);
+
+  banner.appendChild(actions);
+  container.insertBefore(banner, container.firstChild);
+}
+
+async function syncProfileStatsIfStale(username: string, profileUrl: string): Promise<void> {
+  const existing = await loadProfileStats();
+  if (existing && Date.now() - existing.syncedAt <= 5 * 60_000) return;
+  try {
+    const res = await fetch(profileUrl, { credentials: 'same-origin' });
+    if (res.ok) {
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      const stats = parseProfileStats(doc, username);
+      if (stats) await saveProfileStats(stats);
+    }
+  } catch {
+    // ignore network errors
+  }
+}
 
 async function injectProblemNavigationBar(taskId: number): Promise<void> {
   const titleBlock = document.querySelector('.navigation .title-block');
@@ -93,6 +173,40 @@ async function injectProblemNavigationBar(taskId: number): Promise<void> {
   titleBlock.appendChild(bar);
 }
 
+async function refreshProblemSetAfterAutoLogin(
+  prefs: Preferences,
+  unmountPrevious: (() => void) | null,
+  newAuth: { isAuthenticated: boolean; username: string | null; profileUrl?: string | null; checkedAt: number },
+): Promise<void> {
+  try {
+    const res = await fetch(window.location.href, { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const freshDoc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    const parsed = parseProblemSet(freshDoc, newAuth.isAuthenticated);
+    if (!parsed.ok || !parsed.data) return;
+
+    await saveCatalog(parsed.data.catalog);
+    await upsertProgressRecords(parsed.data.progress);
+
+    if (prefs.features.enhancedProblemSet) {
+      unmountPrevious?.();
+      const [progressMap, bookmarks] = await Promise.all([
+        loadProgressMap(),
+        loadBookmarksMap(),
+      ]);
+      mountProblemSetEnhancer(
+        parsed.data.catalog,
+        progressMap,
+        bookmarks,
+        newAuth,
+        prefs,
+      );
+    }
+  } catch {
+    // ignore refresh errors
+  }
+}
+
 async function init(): Promise<void> {
   if (document.documentElement.dataset.csesEnhancedInit === '1') {
     return;
@@ -103,21 +217,11 @@ async function init(): Promise<void> {
   const auth = parseAuthState(document);
   await saveAuthState(auth);
 
-  if (auth.isAuthenticated && auth.username && auth.profileUrl) {
-    loadProfileStats().then(async (existing) => {
-      if (!existing || Date.now() - existing.syncedAt > 5 * 60_000) {
-        try {
-          const res = await fetch(auth.profileUrl!, { credentials: 'same-origin' });
-          if (res.ok) {
-            const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-            const stats = parseProfileStats(doc, auth.username!);
-            if (stats) await saveProfileStats(stats);
-          }
-        } catch {
-          // ignore network errors
-        }
-      }
-    });
+  if (auth.isAuthenticated) {
+    chrome.runtime?.sendMessage?.({ type: 'AUTH_SESSION_OBSERVED', payload: auth }).catch(() => {});
+    if (auth.username && auth.profileUrl) {
+      syncProfileStatsIfStale(auth.username, auth.profileUrl).catch(() => {});
+    }
   }
 
   if (prefs.features.leetcodeUi) {
@@ -125,6 +229,8 @@ async function init(): Promise<void> {
   }
 
   const path = window.location.pathname;
+  let unmountProblemSet: (() => void) | null = null;
+  let workspaceMounted = false;
 
   if (path === '/problemset/' || path === '/problemset' || path.startsWith('/problemset/list')) {
     const parsed = parseProblemSet(document, auth.isAuthenticated);
@@ -137,7 +243,7 @@ async function init(): Promise<void> {
           loadProgressMap(),
           loadBookmarksMap(),
         ]);
-        mountProblemSetEnhancer(
+        unmountProblemSet = mountProblemSetEnhancer(
           parsed.data.catalog,
           progressMap,
           bookmarks,
@@ -146,39 +252,61 @@ async function init(): Promise<void> {
         );
       }
     }
-    return;
+  } else {
+    const resultMatch = path.match(/\/problemset\/result\/(\d+)/);
+    if (resultMatch) {
+      const subId = resultMatch[1];
+      const taskLink = document.querySelector<HTMLAnchorElement>('a[href*="/problemset/task/"]');
+      const pidMatch = taskLink?.getAttribute('href')?.match(/\/task\/(\d+)/);
+      if (pidMatch) {
+        const parsed = parseVerdictFromResultHtml(document.body.innerText || document.body.textContent || '');
+        await saveSubmission({
+          id: subId,
+          problemId: Number(pidMatch[1]),
+          language: 'CSES',
+          verdict: parsed.verdict,
+          submittedAt: Date.now(),
+          source: 'cses_dom_observed',
+        });
+      }
+    } else {
+      const taskId = extractTaskIdFromPath(path);
+      if (taskId !== null) {
+        if (prefs.features.problemNavigation) {
+          injectProblemNavigationBar(taskId).catch(() => {});
+        }
+        if (prefs.features.sampleCopyButtons) {
+          injectSampleCopyButtons();
+        }
+        if (prefs.features.splitScreenWorkspace && prefs.features.integratedEditor) {
+          mountSplitWorkspace(taskId, prefs);
+          workspaceMounted = true;
+        }
+      }
+    }
   }
 
-  const resultMatch = path.match(/\/problemset\/result\/(\d+)/);
-  if (resultMatch) {
-    const subId = resultMatch[1];
-    const taskLink = document.querySelector<HTMLAnchorElement>('a[href*="/problemset/task/"]');
-    const pidMatch = taskLink?.getAttribute('href')?.match(/\/task\/(\d+)/);
-    if (pidMatch) {
-      const parsed = parseVerdictFromResultHtml(document.body.innerText || document.body.textContent || '');
-      await saveSubmission({
-        id: subId,
-        problemId: Number(pidMatch[1]),
-        language: 'CSES',
-        verdict: parsed.verdict,
-        submittedAt: Date.now(),
-        source: 'cses_dom_observed',
-      });
-    }
-    return;
-  }
-
-  const taskId = extractTaskIdFromPath(path);
-  if (taskId !== null) {
-    if (prefs.features.problemNavigation) {
-      injectProblemNavigationBar(taskId).catch(() => {});
-    }
-    if (prefs.features.sampleCopyButtons) {
-      injectSampleCopyButtons();
-    }
-    if (prefs.features.splitScreenWorkspace && prefs.features.integratedEditor) {
-      mountSplitWorkspace(taskId, prefs);
-    }
+  if (!auth.isAuthenticated && !isAuthExemptPath(path)) {
+    requestAutoLogin('page_load').then((result: AutoLoginResult) => {
+      window.dispatchEvent(new CustomEvent<AutoLoginResult>('cses-enh-auth-updated', { detail: result }));
+      if (result.ok) {
+        updateHeaderAccountDom(result.username ?? null, result.profileUrl);
+        if (result.username && result.profileUrl) {
+          syncProfileStatsIfStale(result.username, result.profileUrl).catch(() => {});
+        }
+        if (path === '/problemset/' || path === '/problemset' || path.startsWith('/problemset/list')) {
+          const freshAuth = {
+            isAuthenticated: true,
+            username: result.username ?? null,
+            profileUrl: result.profileUrl ?? null,
+            checkedAt: Date.now(),
+          };
+          refreshProblemSetAfterAutoLogin(prefs, unmountProblemSet, freshAuth).catch(() => {});
+        }
+      } else if (!result.skipped && result.error && !workspaceMounted) {
+        showAutoLoginErrorBanner(result.error);
+      }
+    }).catch(() => {});
   }
 }
 
