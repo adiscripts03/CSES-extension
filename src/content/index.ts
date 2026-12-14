@@ -2,8 +2,9 @@ import { parseAuthState, parseProfileStats } from '../parsers/auth';
 import { parseProblemSet } from '../parsers/problemset';
 import { extractTaskIdFromPath } from '../parsers/task';
 import { saveSubmission } from '../shared/idb';
-import { loadPreferences } from '../shared/preferences';
+import { loadPreferences, PREFERENCES_STORAGE_KEY, sanitizePreferences } from '../shared/preferences';
 import {
+  AUTH_STATE_KEY,
   loadBookmarksMap,
   loadCatalog,
   loadProfileStats,
@@ -21,7 +22,7 @@ import {
 import { injectLeetCodeTheme } from './theme/LeetCodeTheme';
 import { injectSampleCopyButtons } from './workspace/SampleCopy';
 import { mountSplitWorkspace } from './workspace/WorkspaceMount';
-import type { AutoLoginResult, Preferences } from '../shared/types';
+import type { AuthState, AutoLoginResult, Preferences } from '../shared/types';
 
 const AUTH_EXEMPT_PATHS = ['/login', '/logout', '/register', '/reset'];
 
@@ -173,17 +174,36 @@ async function injectProblemNavigationBar(taskId: number): Promise<void> {
   titleBlock.appendChild(bar);
 }
 
+function syncNativeProblemSetIcons(freshDoc: Document): void {
+  const freshScores = new Map<string, string>();
+  for (const li of Array.from(freshDoc.querySelectorAll('ul.task-list li.task'))) {
+    const href = li.querySelector('a')?.getAttribute('href');
+    const scoreClass = li.querySelector('span.task-score')?.className;
+    if (href && scoreClass) {
+      freshScores.set(href, scoreClass);
+    }
+  }
+  for (const li of Array.from(document.querySelectorAll('ul.task-list li.task'))) {
+    const href = li.querySelector('a')?.getAttribute('href');
+    const scoreEl = li.querySelector('span.task-score');
+    if (href && scoreEl && freshScores.has(href)) {
+      scoreEl.className = freshScores.get(href)!;
+    }
+  }
+}
+
 async function refreshProblemSetAfterAutoLogin(
   prefs: Preferences,
   unmountPrevious: (() => void) | null,
-  newAuth: { isAuthenticated: boolean; username: string | null; profileUrl?: string | null; checkedAt: number },
-): Promise<void> {
+  newAuth: AuthState,
+): Promise<(() => void) | null> {
   try {
     const res = await fetch(window.location.href, { credentials: 'same-origin' });
-    if (!res.ok) return;
+    if (!res.ok) return unmountPrevious;
     const freshDoc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    syncNativeProblemSetIcons(freshDoc);
     const parsed = parseProblemSet(freshDoc, newAuth.isAuthenticated);
-    if (!parsed.ok || !parsed.data) return;
+    if (!parsed.ok || !parsed.data) return unmountPrevious;
 
     await saveCatalog(parsed.data.catalog);
     await upsertProgressRecords(parsed.data.progress);
@@ -194,7 +214,7 @@ async function refreshProblemSetAfterAutoLogin(
         loadProgressMap(),
         loadBookmarksMap(),
       ]);
-      mountProblemSetEnhancer(
+      return mountProblemSetEnhancer(
         parsed.data.catalog,
         progressMap,
         bookmarks,
@@ -202,8 +222,9 @@ async function refreshProblemSetAfterAutoLogin(
         prefs,
       );
     }
+    return unmountPrevious;
   } catch {
-    // ignore refresh errors
+    return unmountPrevious;
   }
 }
 
@@ -213,8 +234,9 @@ async function init(): Promise<void> {
   }
   document.documentElement.dataset.csesEnhancedInit = '1';
 
-  const prefs = await loadPreferences();
+  let currentPrefs = await loadPreferences();
   const auth = parseAuthState(document);
+  let sessionAuthenticated = auth.isAuthenticated;
   await saveAuthState(auth);
 
   if (auth.isAuthenticated) {
@@ -224,21 +246,23 @@ async function init(): Promise<void> {
     }
   }
 
-  if (prefs.features.leetcodeUi) {
-    injectLeetCodeTheme(prefs.editor);
-  }
+  let cleanupTheme: (() => void) | null = currentPrefs.features.leetcodeUi
+    ? injectLeetCodeTheme(currentPrefs.editor)
+    : null;
 
   const path = window.location.pathname;
+  const isProblemSetPage =
+    path === '/problemset/' || path === '/problemset' || path.startsWith('/problemset/list');
   let unmountProblemSet: (() => void) | null = null;
   let workspaceMounted = false;
 
-  if (path === '/problemset/' || path === '/problemset' || path.startsWith('/problemset/list')) {
+  if (isProblemSetPage) {
     const parsed = parseProblemSet(document, auth.isAuthenticated);
     if (parsed.ok && parsed.data) {
       await saveCatalog(parsed.data.catalog);
       await upsertProgressRecords(parsed.data.progress);
 
-      if (prefs.features.enhancedProblemSet) {
+      if (currentPrefs.features.enhancedProblemSet) {
         const [progressMap, bookmarks] = await Promise.all([
           loadProgressMap(),
           loadBookmarksMap(),
@@ -248,7 +272,7 @@ async function init(): Promise<void> {
           progressMap,
           bookmarks,
           auth,
-          prefs,
+          currentPrefs,
         );
       }
     }
@@ -272,41 +296,125 @@ async function init(): Promise<void> {
     } else {
       const taskId = extractTaskIdFromPath(path);
       if (taskId !== null) {
-        if (prefs.features.problemNavigation) {
+        if (currentPrefs.features.problemNavigation) {
           injectProblemNavigationBar(taskId).catch(() => {});
         }
-        if (prefs.features.sampleCopyButtons) {
+        if (currentPrefs.features.sampleCopyButtons) {
           injectSampleCopyButtons();
         }
-        if (prefs.features.splitScreenWorkspace && prefs.features.integratedEditor) {
-          mountSplitWorkspace(taskId, prefs);
+        if (currentPrefs.features.splitScreenWorkspace && currentPrefs.features.integratedEditor) {
+          mountSplitWorkspace(taskId, currentPrefs);
           workspaceMounted = true;
         }
       }
     }
   }
 
-  if (!auth.isAuthenticated && !isAuthExemptPath(path)) {
-    requestAutoLogin('page_load').then((result: AutoLoginResult) => {
-      window.dispatchEvent(new CustomEvent<AutoLoginResult>('cses-enh-auth-updated', { detail: result }));
-      if (result.ok) {
-        updateHeaderAccountDom(result.username ?? null, result.profileUrl);
-        if (result.username && result.profileUrl) {
-          syncProfileStatsIfStale(result.username, result.profileUrl).catch(() => {});
+  const applyAuthenticatedSession = (username: string | null, profileUrl?: string | null) => {
+    if (sessionAuthenticated) return;
+    sessionAuthenticated = true;
+
+    if (path === '/login' || path.startsWith('/login/')) {
+      window.location.replace('/problemset/');
+      return;
+    }
+
+    document.getElementById('cses-enh-autologin-error')?.remove();
+    updateHeaderAccountDom(username, profileUrl);
+    window.dispatchEvent(
+      new CustomEvent<AutoLoginResult>('cses-enh-auth-updated', {
+        detail: { ok: true, username, profileUrl },
+      }),
+    );
+
+    if (username && profileUrl) {
+      syncProfileStatsIfStale(username, profileUrl).catch(() => {});
+    }
+    if (isProblemSetPage) {
+      const freshAuth: AuthState = {
+        isAuthenticated: true,
+        username,
+        profileUrl: profileUrl ?? null,
+        checkedAt: Date.now(),
+      };
+      refreshProblemSetAfterAutoLogin(currentPrefs, unmountProblemSet, freshAuth)
+        .then((nextUnmount) => {
+          unmountProblemSet = nextUnmount;
+        })
+        .catch(() => {});
+    }
+  };
+
+  const triggerAutoLoginFlow = () => {
+    if (sessionAuthenticated || isAuthExemptPath(path)) return;
+    requestAutoLogin('page_load')
+      .then((result: AutoLoginResult) => {
+        if (result.ok) {
+          applyAuthenticatedSession(result.username ?? null, result.profileUrl);
+        } else {
+          window.dispatchEvent(
+            new CustomEvent<AutoLoginResult>('cses-enh-auth-updated', { detail: result }),
+          );
+          if (!result.skipped && result.error && !workspaceMounted) {
+            showAutoLoginErrorBanner(result.error);
+          }
         }
-        if (path === '/problemset/' || path === '/problemset' || path.startsWith('/problemset/list')) {
-          const freshAuth = {
-            isAuthenticated: true,
-            username: result.username ?? null,
-            profileUrl: result.profileUrl ?? null,
-            checkedAt: Date.now(),
-          };
-          refreshProblemSetAfterAutoLogin(prefs, unmountProblemSet, freshAuth).catch(() => {});
+      })
+      .catch(() => {});
+  };
+
+  const applyLivePreferences = (next: Preferences) => {
+    currentPrefs = next;
+    if (next.features.leetcodeUi && !cleanupTheme) {
+      cleanupTheme = injectLeetCodeTheme(next.editor);
+    } else if (!next.features.leetcodeUi && cleanupTheme) {
+      cleanupTheme();
+      cleanupTheme = null;
+    }
+  };
+
+  chrome.runtime?.onMessage?.addListener(
+    (
+      message: { type?: string; payload?: unknown },
+      sender: chrome.runtime.MessageSender,
+    ) => {
+      if (sender.id !== chrome.runtime.id) return;
+      if (message?.type === 'CSES_PREFS_UPDATED' && message.payload) {
+        applyLivePreferences(sanitizePreferences(message.payload));
+      } else if (message?.type === 'CSES_AUTH_UPDATED' && message.payload) {
+        const res = message.payload as AutoLoginResult;
+        if (res.ok) {
+          applyAuthenticatedSession(res.username ?? null, res.profileUrl);
         }
-      } else if (!result.skipped && result.error && !workspaceMounted) {
-        showAutoLoginErrorBanner(result.error);
       }
-    }).catch(() => {});
+    },
+  );
+
+  chrome.storage?.onChanged?.addListener((changes, area) => {
+    if (area === 'sync' && changes[PREFERENCES_STORAGE_KEY]) {
+      applyLivePreferences(sanitizePreferences(changes[PREFERENCES_STORAGE_KEY].newValue));
+    }
+    if (area === 'local') {
+      if (changes[AUTH_STATE_KEY]?.newValue) {
+        const nextAuth = changes[AUTH_STATE_KEY].newValue as AuthState;
+        if (nextAuth.isAuthenticated) {
+          applyAuthenticatedSession(nextAuth.username, nextAuth.profileUrl);
+        } else {
+          sessionAuthenticated = false;
+        }
+      }
+      if (
+        (changes['auto_login_config_v1']?.newValue as { enabled?: boolean } | undefined)?.enabled ===
+          true ||
+        changes['auto_login_credentials_v1']?.newValue
+      ) {
+        triggerAutoLoginFlow();
+      }
+    }
+  });
+
+  if (!auth.isAuthenticated && !isAuthExemptPath(path)) {
+    triggerAutoLoginFlow();
   }
 }
 

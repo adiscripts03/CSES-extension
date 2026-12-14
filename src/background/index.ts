@@ -10,8 +10,24 @@ import {
   saveCatalog,
   upsertProgressRecords,
 } from '../shared/storage';
-import type { RunCodeRequest, RunCodeResult, RuntimeMessage } from '../shared/types';
+import type { AutoLoginResult, RunCodeRequest, RunCodeResult, RuntimeMessage } from '../shared/types';
 import { getAutoLoginStatusSnapshot, performAutoLogin } from './autoLogin';
+
+async function broadcastAuthToTabs(result: AutoLoginResult): Promise<void> {
+  if (typeof chrome === 'undefined' || !chrome.tabs?.query) return;
+  try {
+    const tabs = await chrome.tabs.query({});
+    for (const tab of tabs) {
+      if (typeof tab.id === 'number') {
+        chrome.tabs
+          .sendMessage(tab.id, { type: 'CSES_AUTH_UPDATED', payload: result })
+          .catch(() => {});
+      }
+    }
+  } catch {
+    // ignore tab broadcast errors
+  }
+}
 
 function mapLanguageToWandbox(language: string): { compiler: string; options?: string } {
   const lower = language.toLowerCase();
@@ -155,6 +171,9 @@ chrome.runtime.onMessage.addListener(
               ? 'page_load'
               : requestedReason;
           const result = await performAutoLogin(reason);
+          if (result.ok) {
+            broadcastAuthToTabs(result).catch(() => {});
+          }
           sendResponse({ ok: true, data: result });
           break;
         }

@@ -181,7 +181,22 @@ export function WorkspaceApp({
       }
     };
     chrome.storage?.onChanged?.addListener(onStorageChange);
-    return () => chrome.storage?.onChanged?.removeListener(onStorageChange);
+    const onRuntimeMessage = (
+      message: { type?: string; payload?: unknown },
+      sender: chrome.runtime.MessageSender,
+    ) => {
+      if (sender.id !== chrome.runtime.id) return;
+      if (message?.type === 'CSES_PREFS_UPDATED' && message.payload) {
+        const next = sanitizePreferences(message.payload);
+        setPrefs(next);
+        onSplitRatioChange(next.workspace.splitRatio);
+      }
+    };
+    chrome.runtime?.onMessage?.addListener(onRuntimeMessage);
+    return () => {
+      chrome.storage?.onChanged?.removeListener(onStorageChange);
+      chrome.runtime?.onMessage?.removeListener(onRuntimeMessage);
+    };
   }, [onSplitRatioChange]);
 
   useEffect(() => {
